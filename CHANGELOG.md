@@ -1,10 +1,28 @@
 # Changelog
 
-## 1.0.1
+## 1.1.0-beta.3
 
-- Added a complete Dutch (`nl`) translation contributed by TheDutchJewel.
-- Added both the editable `nl.po` catalogue and compiled `nl.mo` file used by webtrees at runtime.
-- No slideshow behaviour or settings were changed in this patch release.
+- Softened the Editorial hero transition so the photograph blends into the text area without a hard vertical split.
+- Extended the photograph slightly under the text panel for a more unified banner.
+- Replaced the strong panel-edge mask with a wider image overlay gradient.
+
+## 1.1.0-beta.2
+
+- Makes the Editorial split hero substantially more compact on desktop and mobile.
+- Fixes the mobile image frame so photographs fill the full frame without an empty cream area.
+- Gives the text panel more usable width so the main heading normally displays across two lines.
+- Reduces slideshow zoom movement for a calmer transition.
+- Keeps the Classic layout unchanged.
+
+## 1.1.0-beta.1
+
+- Added a new **Editorial split** hero layout while retaining the existing classic framed layout.
+- Blends the active photograph into the right side of the banner on desktop for a stronger full-width presentation.
+- Uses the existing per-slide focal point when cropping editorial images.
+- Automatically uses crop-to-fill and hides image titles in Editorial split mode for a cleaner banner.
+- Added a compact stacked mobile presentation with reduced heading size, tighter spacing and a widescreen photograph.
+- Kept all existing slideshow images, ordering, transitions, captions, alt text and settings compatible.
+- Added a Hero layout selector to the administration settings.
 
 ## 1.0.0
 
