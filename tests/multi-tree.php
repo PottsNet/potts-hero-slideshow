@@ -35,22 +35,6 @@ function denied(callable $callback, string $message): void {
     throw new RuntimeException($message);
 }
 
-class FixtureTree extends Tree {
-    private array $prefs = [];
-    public function __construct(int $id, string $title) {
-        parent::__construct($id, 'fixture-' . $id, $title, '', 'fixture.ged', true, false, null, null);
-    }
-    public function getPreference(string $setting_name, ?string $default = null): string {
-        return $this->prefs[$setting_name] ?? $default ?? '';
-    }
-    public function setPreference(string $setting_name, string $setting_value): Tree {
-        $this->prefs[$setting_name] = $setting_value;
-        return $this;
-    }
-    public function getUserPreference(UserInterface $user, string $setting_name, string $default = ''): string {
-        return $default;
-    }
-}
 class FixtureTrees extends TreeService {
     public function __construct(public array $visible) {}
     public function all(): Collection { return new Collection($this->visible); }
@@ -66,6 +50,9 @@ $db->addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 
 $db->setAsGlobal();
 DB::connection()->statement('CREATE TABLE module_setting (module_name TEXT, setting_name TEXT, setting_value TEXT, PRIMARY KEY(module_name, setting_name))');
 DB::connection()->statement('CREATE TABLE module_privacy (gedcom_id INTEGER, interface TEXT, module_name TEXT, access_level INTEGER)');
+DB::connection()->statement('CREATE TABLE gedcom_setting (gedcom_id INTEGER, setting_name TEXT, setting_value TEXT, PRIMARY KEY(gedcom_id, setting_name))');
+DB::connection()->statement('CREATE TABLE user_gedcom_setting (user_id INTEGER, gedcom_id INTEGER, setting_name TEXT, setting_value TEXT)');
+DB::connection()->statement('CREATE TABLE log (log_type TEXT, log_message TEXT, ip_address TEXT, user_id INTEGER, gedcom_id INTEGER)');
 Registry::cache(new CacheFactory());
 $factory = new Psr17Factory();
 Registry::responseFactory(new ResponseFactory($factory, $factory));
@@ -73,9 +60,10 @@ Registry::routeFactory(new class implements RouteFactoryInterface {
     public function route(string $route_name, array $parameters = []): string { return '/' . $route_name . '?' . http_build_query($parameters); }
     public function routeMap(): \Aura\Router\Map { throw new RuntimeException('not needed'); }
 });
-$alpha = new FixtureTree(7101, 'Alpha');
-$beta = new FixtureTree(7102, 'Beta');
-$gamma = new FixtureTree(7103, 'Gamma');
+$newTree = static fn (int $id, string $title): Tree => new Tree($id, 'fixture-' . $id, $title, '', 'fixture.ged', true, false, null, null);
+$alpha = $newTree(7101, 'Alpha');
+$beta = $newTree(7102, 'Beta');
+$gamma = $newTree(7103, 'Gamma');
 $service = new FixtureTrees([$alpha, $beta, $gamma]);
 Registry::container((new Container())->set(TreeService::class, $service));
 
@@ -110,6 +98,8 @@ check(call($module, 'settings', $alpha)['TITLE'] === 'Legacy family title', 'Mig
 check(call($module, 'settings', $alpha)['LAYOUT'] === 'editorial', 'Migration preserves beta.3 layout');
 check(count(call($module, 'slides', $alpha)) === 3, 'Migration preserves registered and loose images');
 check($module->getPreference('LEGACY_ADOPTED_TREE_ID') === (string)$alpha->id(), 'Migration marks exact tree');
+check(call($module, 'settings', $newTree(7101, 'Alpha'))['TITLE'] === 'Legacy family title', 'Native tree settings persist across new Tree objects');
+check(DB::table('gedcom_setting')->where('gedcom_id', '=', 7101)->where('setting_name', '=', 'POTTS_HERO_CONFIGURED')->value('setting_value') === '1', 'Native tree migration marker persisted');
 check(is_file($root . 'legacy.png'), 'Original photo retained');
 check(call($module, 'slides', $beta) === [], 'Other tree must not inherit photos');
 check(call($module, 'settings', $beta)['TITLE'] === 'Welcome to Beta', 'Other tree retains its own title');
@@ -155,6 +145,14 @@ DB::table('module_privacy')->insert(['gedcom_id'=>7102, 'interface'=>ModuleBlock
 Registry::cache(new CacheFactory());
 denied(fn()=>$module->getImageAction($request(7102, 'beta.png', $guest)), 'Image action bypassed component access setting');
 check($module->getImageAction($request(7102, 'beta.png', $admin))->getStatusCode() === 200, 'Administrator preview denied');
+
+// Administrative reset must preserve registered images and stay in the selected tree.
+$reset = (new ServerRequest('POST', 'https://example.test/module'))->withAttribute('user', $admin)
+    ->withParsedBody(['tree_id'=>'7102', 'task'=>'reset']);
+$redirect = $module->postAdminAction($reset);
+check($redirect->getStatusCode() === 302 && str_contains($redirect->getHeaderLine('Location'), 'tree_id=7102'), 'Reset redirects to selected tree');
+check(count(call($module, 'slides', $beta)) === 1 && call($module, 'settings', $beta)['TITLE'] === 'Welcome to Beta', 'Reset preserves images and restores tree defaults');
+check(call($module, 'settings', $alpha)['TITLE'] === 'Legacy family title', 'Reset affected other tree');
 
 call($module, 'setTreePreference', $beta, 'ENABLED', '0');
 denied(fn()=>call($module, 'resolveImagePath', $beta, 'beta.png', false), 'Disabled slideshow image exposed');

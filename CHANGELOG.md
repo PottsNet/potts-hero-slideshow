@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-beta.4
+
+- Added independent hero settings, slides and uploads for each family tree (#2).
+- Added an explicit administrator-confirmed copy of the old site-wide slideshow into its owning tree. Original global files and settings are retained.
+- Image URLs now require the owning tree and enforce tree, component and slide visibility; responses are not cached publicly.
+- Restore defaults retains the selected tree's photographs. Existing Classic and Editorial layouts are unchanged.
+
 ## 1.1.0-beta.3
 
 - Softened the Editorial hero transition so the photograph blends into the text area without a hard vertical split.
