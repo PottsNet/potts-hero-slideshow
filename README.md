@@ -36,6 +36,14 @@ This module is designed to be released independently from Potts Modern Theme.
 - Overlay caption vertical position control.
 - Images are stored in the webtrees `data/potts-hero-slideshow/` folder so module updates do not overwrite them.
 
+## Separate slideshows for each tree
+
+Each tree has its own text, layout, buttons, photos, slide order, captions and display settings. In the administration page, select the tree before saving, uploading, restoring defaults or deleting a slide. New trees have generic text and no photographs until configured.
+
+**Upgrading from the site-wide version:** The old slideshow is not automatically assigned to a tree. Open the module settings, select the tree that owns the original slideshow, confirm that selection and choose **Copy existing slideshow to this tree** before saving new settings for that tree. This preserves the existing settings, captions, layouts and images in the selected tree only. The original global settings and files remain in place for recovery. Other trees start with no photos. If copying fails, the existing data is retained and the copy can be retried. Back up the database and data directory before upgrading.
+
+Images now use tree-specific URLs and storage directories. Only images registered in the selected tree are served, subject to webtrees tree and module access permissions; disabled slides are available for administrator preview only. Retained legacy files are not served by the new image action.
+
 ## Theme compatibility
 
 Potts Hero Slideshow does not require Potts Modern Theme.

@@ -1,0 +1,36 @@
+name: Multi-tree privacy regressions
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        webtrees: ['2.2.7', '2.2.8']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, fileinfo, intl, mbstring
+          coverage: none
+      - name: Download official webtrees
+        env:
+          WEBTREES_VERSION: ${{ matrix.webtrees }}
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --location --retry 3 "https://github.com/fisharebest/webtrees/releases/download/$WEBTREES_VERSION/webtrees-$WEBTREES_VERSION.zip" -o "$RUNNER_TEMP/webtrees.zip"
+          unzip -q "$RUNNER_TEMP/webtrees.zip" -d "$RUNNER_TEMP/webtrees-release"
+      - name: Check layout regression and tree privacy
+        run: |
+          php -l PottsHeroSlideshow.php
+          php -l resources/views/admin/settings.phtml
+          php tests/release-regression.php
+          php tests/multi-tree.php
