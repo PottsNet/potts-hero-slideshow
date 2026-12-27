@@ -79,12 +79,13 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
     use ModuleConfigTrait;
     use ModuleBlockTrait;
 
-    private const CUSTOM_VERSION = '1.0.1';
+    private const CUSTOM_VERSION = '1.1.0-beta.3';
     private const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/PottsNet/potts-hero-slideshow/main/latest-version.txt';
 
     /** @var array<string,string> */
     private const DEFAULTS = [
         'ENABLED'        => '1',
+        'LAYOUT'         => 'classic',
         'KICKER'         => 'Family history since 1994',
         'TITLE'          => 'Welcome to OurFamily',
         'SUBTITLE'       => 'A living archive of our family’s people, places, records and stories — shared online for more than thirty years.',
@@ -276,6 +277,7 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
             ]),
             'settings'           => $this->settings(),
             'slides'             => $this->slides(),
+            'layout_choices'     => $this->layoutChoices(),
             'fit_choices'        => $this->fitChoices(),
             'frame_choices'      => $this->frameChoices(),
             'colour_choices'     => $this->colourChoices(),
@@ -394,6 +396,10 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         $caption_offset = (int) ($settings['CAPTION_OFFSET'] ?? self::DEFAULTS['CAPTION_OFFSET']);
         $settings['CAPTION_OFFSET'] = (string) min(120, max(0, $caption_offset));
 
+        if (!array_key_exists($settings['LAYOUT'], $this->layoutChoices())) {
+            $settings['LAYOUT'] = self::DEFAULTS['LAYOUT'];
+        }
+
         if (!array_key_exists($settings['IMAGE_FIT'], $this->fitChoices())) {
             $settings['IMAGE_FIT'] = self::DEFAULTS['IMAGE_FIT'];
         }
@@ -443,6 +449,9 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
 
         $caption_offset = isset($data['caption_offset']) ? (int) $data['caption_offset'] : (int) self::DEFAULTS['CAPTION_OFFSET'];
         $this->setPreference('CAPTION_OFFSET', (string) min(120, max(0, $caption_offset)));
+
+        $layout = isset($data['layout']) && is_string($data['layout']) ? $data['layout'] : self::DEFAULTS['LAYOUT'];
+        $this->setPreference('LAYOUT', array_key_exists($layout, $this->layoutChoices()) ? $layout : self::DEFAULTS['LAYOUT']);
 
         $fit = isset($data['image_fit']) && is_string($data['image_fit']) ? $data['image_fit'] : self::DEFAULTS['IMAGE_FIT'];
         $this->setPreference('IMAGE_FIT', array_key_exists($fit, $this->fitChoices()) ? $fit : self::DEFAULTS['IMAGE_FIT']);
@@ -679,6 +688,16 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
             'action' => 'Image',
             'file'   => basename($file),
         ]);
+    }
+
+
+    /** @return array<string,string> */
+    private function layoutChoices(): array
+    {
+        return [
+            'classic'   => I18N::translate('Classic framed hero'),
+            'editorial' => I18N::translate('Editorial split'),
+        ];
     }
 
     /** @return array<string,string> */

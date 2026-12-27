@@ -9,6 +9,7 @@ use Fisharebest\Webtrees\I18N;
  * @var string $action_url
  * @var array<string,string> $settings
  * @var array<int,array<string,string>> $slides
+ * @var array<string,string> $layout_choices
  * @var array<string,string> $fit_choices
  * @var array<string,string> $frame_choices
  * @var array<string,string> $colour_choices
@@ -163,6 +164,7 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
                 <?php $toggle('random_start', $t('Randomise image order'), ($settings['RANDOM_START'] ?? '0') === '1', $t('Shuffle the enabled hero images into a fresh order each time the homepage is loaded.')); ?>
                 <div class="potts-hero-card-body">
                     <div class="potts-hero-fields">
+                        <?php $select('layout', $t('Hero layout'), $layout_choices, $settings['LAYOUT'], $t('Editorial split places the photograph across the right side of the banner, crops it to fill and hides image titles for a cleaner presentation. Classic retains the existing framed layout.')); ?>
                         <div class="potts-hero-field">
                             <label class="form-label" for="potts-hero-interval"><?= e($t('Slide interval')) ?></label>
                             <input class="form-control" id="potts-hero-interval" name="interval" type="number" min="3500" step="500" value="<?= e($settings['INTERVAL']) ?>">

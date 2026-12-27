@@ -14,12 +14,15 @@ if (($settings['RANDOM_START'] ?? '0') === '1' && count($slides) > 1) {
     shuffle($slides);
 }
 
-$fit_class        = $settings['IMAGE_FIT'] === 'cover' ? 'ourfamily-hero-fit-cover' : 'ourfamily-hero-fit-contain';
+$layout           = ($settings['LAYOUT'] ?? 'classic') === 'editorial' ? 'editorial' : 'classic';
+$layout_class     = 'ourfamily-hero-layout-' . $layout;
+$effective_fit    = $layout === 'editorial' ? 'cover' : ($settings['IMAGE_FIT'] ?? 'contain');
+$fit_class        = $effective_fit === 'cover' ? 'ourfamily-hero-fit-cover' : 'ourfamily-hero-fit-contain';
 $frame_class      = 'ourfamily-hero-frame-' . preg_replace('/[^a-z0-9\-]/', '', $settings['FRAME_STYLE']);
 $mode_class       = 'ourfamily-hero-mode-' . preg_replace('/[^a-z0-9\-]/', '', $settings['COLOUR_MODE']);
 $transition_class = 'ourfamily-hero-transition-' . preg_replace('/[^a-z0-9\-]/', '', $settings['TRANSITION'] ?? 'zoom');
 $palette_class    = 'ourfamily-hero-palette-' . preg_replace('/[^a-z0-9\-]/', '', $settings['PALETTE'] ?? 'auto');
-$caption_style    = $settings['CAPTION_STYLE'] ?? 'below';
+$caption_style    = $layout === 'editorial' ? 'hidden' : ($settings['CAPTION_STYLE'] ?? 'below');
 $caption_class    = 'ourfamily-hero-caption-' . preg_replace('/[^a-z0-9\-]/', '', $caption_style);
 $focal_map = [
     'center' => 'center center',
@@ -36,7 +39,7 @@ $caption_offset = min(120, max(0, $caption_offset));
 $zoom_duration = max(2400, $transition_speed * 5);
 $style = '--ourfamily-hero-transition-duration: ' . $transition_speed . 'ms; --ourfamily-hero-zoom-duration: ' . $zoom_duration . 'ms; --ourfamily-hero-overlay-caption-offset: ' . $caption_offset . 'px;';
 ?>
-<div class="ourfamily-hero <?= e($fit_class) ?> <?= e($frame_class) ?> <?= e($mode_class) ?> <?= e($transition_class) ?> <?= e($palette_class) ?> <?= e($caption_class) ?>" data-interval="<?= e($settings['INTERVAL']) ?>" data-transition-speed="<?= e((string) $transition_speed) ?>" data-dots="<?= e($settings['DOTS']) ?>" data-transition="<?= e($settings['TRANSITION'] ?? 'zoom') ?>" data-random-start="0" data-random-order="<?= e($settings['RANDOM_START'] ?? '0') ?>" data-caption-offset="<?= e((string) $caption_offset) ?>" style="<?= e($style) ?>">
+<div class="ourfamily-hero <?= e($layout_class) ?> <?= e($fit_class) ?> <?= e($frame_class) ?> <?= e($mode_class) ?> <?= e($transition_class) ?> <?= e($palette_class) ?> <?= e($caption_class) ?>" data-interval="<?= e($settings['INTERVAL']) ?>" data-transition-speed="<?= e((string) $transition_speed) ?>" data-dots="<?= e($settings['DOTS']) ?>" data-transition="<?= e($settings['TRANSITION'] ?? 'zoom') ?>" data-random-start="0" data-random-order="<?= e($settings['RANDOM_START'] ?? '0') ?>" data-caption-offset="<?= e((string) $caption_offset) ?>" style="<?= e($style) ?>">
     <div class="ourfamily-hero-copy">
         <?php if ($settings['KICKER'] !== '') : ?>
             <span class="ourfamily-hero-kicker"><?= e($settings['KICKER']) ?></span>

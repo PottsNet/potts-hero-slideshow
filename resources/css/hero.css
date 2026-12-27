@@ -961,3 +961,284 @@
 .ourfamily-hero-caption-strip {
   background: linear-gradient(90deg, var(--ourfamily-hero-caption-bg-strong), var(--ourfamily-hero-caption-bg)) !important;
 }
+
+/* Potts Hero Slideshow 1.1.0-beta.3 — Editorial blended layout -------- */
+.ourfamily-hero-layout-editorial {
+  box-sizing: border-box;
+  display: block;
+  min-height: clamp(390px, 31vw, 500px);
+  padding: clamp(2.5rem, 4.4vw, 4rem) clamp(2.25rem, 4.5vw, 4.25rem);
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.10), transparent 14rem),
+    linear-gradient(105deg, var(--ourfamily-hero-dark) 0%, var(--ourfamily-hero-primary) 52%, var(--ourfamily-hero-primary) 100%) !important;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-copy {
+  position: relative;
+  z-index: 8;
+  width: min(43%, 31.5rem);
+  max-width: none;
+  padding-right: clamp(0.4rem, 1.2vw, 1rem);
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-title,
+.ourfamily-hero-layout-editorial h1,
+.ourfamily-hero-layout-editorial h2 {
+  max-width: 11.5em;
+  font-size: clamp(3rem, 4.25vw, 4.25rem) !important;
+  line-height: 0.99 !important;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-copy p {
+  max-width: 29rem;
+  margin-bottom: 1.25rem !important;
+  font-size: clamp(1rem, 1.25vw, 1.16rem) !important;
+  line-height: 1.48 !important;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-actions {
+  gap: 0.7rem;
+  margin-top: 1.05rem;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-actions a:first-child {
+  border-color: color-mix(in srgb, var(--ourfamily-hero-accent) 82%, #ffffff 18%) !important;
+  background: var(--ourfamily-hero-accent) !important;
+  color: var(--ourfamily-hero-button-text) !important;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-actions a::after {
+  content: "→";
+  margin-left: 0.55rem;
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-visual {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 1;
+  width: min(67%, 1080px);
+  height: 100%;
+  overflow: hidden;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-visual::before {
+  display: none;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-frame,
+.ourfamily-hero-layout-editorial.ourfamily-hero-frame-vintage .ourfamily-hero-frame,
+.ourfamily-hero-layout-editorial.ourfamily-hero-frame-mount .ourfamily-hero-frame,
+.ourfamily-hero-layout-editorial.ourfamily-hero-frame-simple .ourfamily-hero-frame,
+.ourfamily-hero-layout-editorial.ourfamily-hero-frame-none .ourfamily-hero-frame {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  aspect-ratio: auto;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-media,
+.ourfamily-hero-layout-editorial.ourfamily-hero-frame-vintage .ourfamily-hero-media,
+.ourfamily-hero-layout-editorial.ourfamily-hero-frame-mount .ourfamily-hero-media,
+.ourfamily-hero-layout-editorial.ourfamily-hero-frame-simple .ourfamily-hero-media,
+.ourfamily-hero-layout-editorial.ourfamily-hero-frame-none .ourfamily-hero-media {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  border-radius: 0 !important;
+  background: rgba(var(--ourfamily-hero-dark-rgb), 0.10) !important;
+  box-shadow: none !important;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-media::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(var(--ourfamily-hero-dark-rgb), 0.98) 0%,
+      rgba(var(--ourfamily-hero-dark-rgb), 0.94) 12%,
+      rgba(var(--ourfamily-hero-dark-rgb), 0.82) 24%,
+      rgba(var(--ourfamily-hero-dark-rgb), 0.58) 37%,
+      rgba(var(--ourfamily-hero-dark-rgb), 0.28) 50%,
+      rgba(var(--ourfamily-hero-dark-rgb), 0.10) 60%,
+      rgba(var(--ourfamily-hero-dark-rgb), 0.03) 67%,
+      rgba(var(--ourfamily-hero-dark-rgb), 0) 74%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 28%, rgba(0, 0, 0, 0.08));
+  pointer-events: none;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-slide {
+  transform: scale(1.005);
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-slide.is-active {
+  transform: scale(1.025);
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-slide img {
+  object-fit: cover !important;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-caption-strip,
+.ourfamily-hero-layout-editorial .ourfamily-hero-slide figcaption {
+  display: none !important;
+}
+
+.ourfamily-hero-layout-editorial .ourfamily-hero-dots {
+  right: clamp(1.5rem, 2.7vw, 2.6rem);
+  bottom: clamp(1.35rem, 2.4vw, 2.15rem);
+}
+
+@media (max-width: 1199.98px) and (min-width: 992px) {
+  .ourfamily-hero-layout-editorial {
+    min-height: 430px;
+    padding: 2.7rem 2.6rem;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-copy {
+    width: 44%;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-visual {
+    width: 66%;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-title,
+  .ourfamily-hero-layout-editorial h1,
+  .ourfamily-hero-layout-editorial h2 {
+    font-size: clamp(2.75rem, 4.65vw, 3.75rem) !important;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .ourfamily-hero-layout-editorial {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: clamp(1.1rem, 3.5vw, 1.7rem);
+    min-height: auto;
+    padding: clamp(1.55rem, 4.5vw, 2.25rem);
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-copy {
+    width: auto;
+    max-width: none;
+    padding-right: 0;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-title,
+  .ourfamily-hero-layout-editorial h1,
+  .ourfamily-hero-layout-editorial h2 {
+    max-width: 12em;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-visual {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-visual::before,
+  .ourfamily-hero-layout-editorial .ourfamily-hero-media::before {
+    display: none;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-frame,
+  .ourfamily-hero-layout-editorial.ourfamily-hero-frame-vintage .ourfamily-hero-frame,
+  .ourfamily-hero-layout-editorial.ourfamily-hero-frame-mount .ourfamily-hero-frame,
+  .ourfamily-hero-layout-editorial.ourfamily-hero-frame-simple .ourfamily-hero-frame,
+  .ourfamily-hero-layout-editorial.ourfamily-hero-frame-none .ourfamily-hero-frame {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    border: clamp(0.35rem, 0.8vw, 0.55rem) solid rgba(244, 225, 179, 0.96) !important;
+    border-radius: clamp(0.9rem, 2vw, 1.25rem) !important;
+    background: rgba(244, 225, 179, 0.96) !important;
+    box-shadow: 0 18px 38px rgba(var(--ourfamily-hero-shadow-rgb), 0.22) !important;
+    aspect-ratio: 16 / 9;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-media {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    border-radius: calc(clamp(0.9rem, 2vw, 1.25rem) - clamp(0.35rem, 0.8vw, 0.55rem)) !important;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .ourfamily-hero-layout-editorial {
+    gap: 1rem;
+    padding: 1.2rem;
+    border-width: 5px;
+  }
+
+  .ourfamily-hero-layout-editorial::after {
+    inset: 0.65rem;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-kicker {
+    margin-bottom: 0.5rem;
+    font-size: 0.69rem;
+    line-height: 1.38;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-title,
+  .ourfamily-hero-layout-editorial h1,
+  .ourfamily-hero-layout-editorial h2 {
+    margin-bottom: 0.62rem !important;
+    font-size: clamp(2.25rem, 10.8vw, 2.9rem) !important;
+    line-height: 0.99 !important;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-copy p {
+    margin-bottom: 0.8rem !important;
+    font-size: 0.96rem !important;
+    line-height: 1.38 !important;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.58rem;
+    margin-top: 0.8rem;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-actions a {
+    width: 100%;
+    min-height: 2.65rem;
+    padding: 0.56rem 0.82rem !important;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-frame,
+  .ourfamily-hero-layout-editorial.ourfamily-hero-frame-vintage .ourfamily-hero-frame,
+  .ourfamily-hero-layout-editorial.ourfamily-hero-frame-mount .ourfamily-hero-frame,
+  .ourfamily-hero-layout-editorial.ourfamily-hero-frame-simple .ourfamily-hero-frame,
+  .ourfamily-hero-layout-editorial.ourfamily-hero-frame-none .ourfamily-hero-frame {
+    aspect-ratio: 16 / 9;
+  }
+
+  .ourfamily-hero-layout-editorial .ourfamily-hero-dots {
+    right: 1.15rem;
+    bottom: 1.05rem;
+  }
+}

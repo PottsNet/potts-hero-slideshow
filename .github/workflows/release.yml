@@ -1,0 +1,152 @@
+name: Build and publish module release
+
+on:
+  pull_request:
+    paths:
+      - '.github/release-request.json'
+      - '.github/workflows/release.yml'
+      - 'tests/**'
+      - 'module.php'
+      - 'PottsHeroSlideshow.php'
+      - 'resources/**'
+      - 'metadata.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/release-request.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      archive: ${{ steps.build.outputs.archive }}
+      prerelease: ${{ steps.build.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: PHP and regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do php -l "$file"; done < <(find . -type f \( -name '*.php' -o -name '*.phtml' \) -print0)
+      - name: Load against official webtrees 2.2.7
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --location --retry 3 https://github.com/fisharebest/webtrees/releases/download/2.2.7/webtrees-2.2.7.zip -o "$RUNNER_TEMP/webtrees.zip"
+          unzip -q "$RUNNER_TEMP/webtrees.zip" -d "$RUNNER_TEMP/webtrees-release"
+          php -r 'require getenv("RUNNER_TEMP") . "/webtrees-release/webtrees/vendor/autoload.php"; $module = require "module.php"; if (!$module instanceof \Fisharebest\Webtrees\Module\ModuleCustomInterface || !$module instanceof \Fisharebest\Webtrees\Module\ModuleBlockInterface) { throw new \RuntimeException("Module failed to load"); } $expected = json_decode(file_get_contents(".github/release-request.json"), true, 512, JSON_THROW_ON_ERROR)["version"]; if ($module->customModuleVersion() !== $expected) { throw new \RuntimeException("Version mismatch"); } echo "webtrees 2.2.7 loaded module " . $expected . PHP_EOL;'
+          php tests/release-regression.php
+          node --check resources/js/hero.js
+      - name: Build and validate installation ZIP
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(jq -er '.version | strings' .github/release-request.json)"
+          prerelease="$(jq -r '.prerelease' .github/release-request.json)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          [[ "$prerelease" = true || "$prerelease" = false ]]
+          if [[ "$version" = *-* ]]; then
+            test "$prerelease" = true
+          else
+            test "$prerelease" = false
+          fi
+          php -r 'if (is_file("latest-version.txt") && version_compare($argv[1], trim(file_get_contents("latest-version.txt")), "<")) { throw new RuntimeException("Refusing version downgrade"); }' "$version"
+          grep -F "$version" RELEASE_NOTES.md
+          mkdir -p dist/potts_hero_slideshow
+          cp module.php PottsHeroSlideshow.php README.md CHANGELOG.md RELEASE_NOTES.md LICENSE metadata.json RELEASING.md dist/potts_hero_slideshow/
+          cp -R resources dist/potts_hero_slideshow/
+          printf '%s\n' "$version" > dist/potts_hero_slideshow/latest-version.txt
+          archive="potts-hero-slideshow-$version.zip"
+          # Fixed timestamps and stripped extra fields make a rebuild byte-identical.
+          find dist/potts_hero_slideshow -exec touch -t 200001010000 {} +
+          (cd dist && TZ=UTC zip -Xqr "$archive" potts_hero_slideshow && sha256sum "$archive" > "$archive.sha256")
+          python3 - "$version" "$archive" <<'PY'
+          import sys, zipfile
+          version, archive = sys.argv[1:]
+          root = 'potts_hero_slideshow/'
+          expected = {root + name for name in ["CHANGELOG.md","LICENSE","PottsHeroSlideshow.php","README.md","RELEASE_NOTES.md","RELEASING.md","latest-version.txt","metadata.json","module.php","resources/css/hero.css","resources/js/hero.js","resources/lang/messages.pot","resources/lang/nl.mo","resources/lang/nl.po","resources/views/admin/settings.phtml","resources/views/block/hero.phtml"]}
+          with zipfile.ZipFile('dist/' + archive) as z:
+              assert z.testzip() is None
+              assert {n for n in z.namelist() if not n.endswith('/')} == expected
+              assert z.read(root + 'latest-version.txt').decode().strip() == version
+              assert z.read(root + 'module.php') == open('module.php', 'rb').read()
+              import json
+              assert json.loads(z.read(root + 'metadata.json'))['version'] == version
+              assert z.read(root + 'PottsHeroSlideshow.php') == open('PottsHeroSlideshow.php', 'rb').read()
+          PY
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: module-release
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: verify-and-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.verify-and-build.outputs.version }}
+      ARCHIVE: ${{ needs.verify-and-build.outputs.archive }}
+      PRERELEASE: ${{ needs.verify-and-build.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: module-release
+          path: dist
+      - name: Publish and independently verify release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c "$ARCHIVE.sha256")
+          tag="v$VERSION"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            flags=()
+            if [[ "$PRERELEASE" = true ]]; then
+              flags+=(--prerelease)
+            else
+              flags+=(--latest)
+            fi
+            gh release create "$tag" "dist/$ARCHIVE" "dist/$ARCHIVE.sha256" --target "$GITHUB_SHA" --title "Potts Hero Slideshow $VERSION" --notes-file RELEASE_NOTES.md "${flags[@]}"
+          fi
+          gh release view "$tag" --json isDraft,isPrerelease,tagName,assets | jq -e --arg tag "$tag" --arg archive "$ARCHIVE" --argjson prerelease "$PRERELEASE" '.tagName == $tag and .isDraft == false and .isPrerelease == $prerelease and ([.assets[].name] | sort) == ([$archive, ($archive + ".sha256")] | sort)'
+          mkdir -p verified
+          gh release download "$tag" --pattern "$ARCHIVE" --pattern "$ARCHIVE.sha256" --dir verified
+          (cd verified && sha256sum -c "$ARCHIVE.sha256")
+          cmp "dist/$ARCHIVE" "verified/$ARCHIVE"
+          cmp "dist/$ARCHIVE.sha256" "verified/$ARCHIVE.sha256"
+      - name: Advance alpha or stable update feed only after publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          # On an alpha-only project, advertise the published alpha; never replace a stable feed with an alpha.
+          if [[ "$PRERELEASE" = true && -f latest-version.txt ]] && ! grep -q -- '-' latest-version.txt; then exit 0; fi
+          printf '%s\n' "$VERSION" > latest-version.txt
+          if git ls-files --error-unmatch latest-version.txt >/dev/null 2>&1 && git diff --quiet -- latest-version.txt; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add latest-version.txt
+          git commit -m "Advertise published Hero Slideshow $VERSION"
+          git push origin HEAD:main

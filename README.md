@@ -15,6 +15,9 @@ This module is designed to be released independently from Potts Modern Theme.
 
 ## Features
 
+- Classic framed hero and new Editorial split layout.
+- Editorial split blends a full-height photograph into the right side of the banner on desktop and stacks it below the text on mobile.
+
 - Tree-homepage hero block for webtrees 2.2.
 - Administrator settings page.
 - Upload and manage hero images.
@@ -64,4 +67,4 @@ As usual, keep a backup of your webtrees `data` folder and database before updat
 
 ## Version
 
-1.0.0
+1.1.0-beta.3

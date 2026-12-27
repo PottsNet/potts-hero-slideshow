@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   sync-release:
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     steps:
       - name: Check out main
@@ -38,6 +38,11 @@ jobs:
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?$ ]]; then
             echo "Release tag '$TAG' is not a supported module version."
             exit 1
+          fi
+
+          if [[ -f latest-version.txt ]] && php -r 'exit(version_compare($argv[1], trim(file_get_contents("latest-version.txt")), "<") ? 0 : 1);' "$VERSION"; then
+            echo "Not downgrading an existing update feed."
+            exit 0
           fi
 
           printf '%s\n' "$VERSION" > latest-version.txt
