@@ -20,7 +20,7 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 
 require getenv('RUNNER_TEMP') . '/webtrees-release/webtrees/vendor/autoload.php';
-I18N::init('en', true);
+I18N::init('en-AU', true);
 $module = require dirname(__DIR__) . '/module.php';
 $module->setName('potts_hero_slideshow');
 
@@ -65,7 +65,7 @@ $alpha = $newTree(7101, 'Alpha');
 $beta = $newTree(7102, 'Beta');
 $gamma = $newTree(7103, 'Gamma');
 $service = new FixtureTrees([$alpha, $beta, $gamma]);
-Registry::container((new Container())->set(TreeService::class, $service));
+Registry::container((new Container())->set(TreeService::class, $service)->set(\Psr\Http\Message\ResponseFactoryInterface::class, $factory));
 
 $root = call($module, 'legacyDirectory');
 check(!is_dir($root), 'Tests require a fresh official webtrees extraction');
