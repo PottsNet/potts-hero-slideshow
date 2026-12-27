@@ -7,6 +7,10 @@ use Fisharebest\Webtrees\I18N;
 /**
  * @var string $title
  * @var string $action_url
+ * @var int $tree_id
+ * @var string $tree_title
+ * @var array<int,array{id:int,title:string,url:string}> $tree_choices
+ * @var bool $can_migrate
  * @var array<string,string> $settings
  * @var array<int,array<string,string>> $slides
  * @var array<string,string> $layout_choices
@@ -104,8 +108,35 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
         <span class="potts-hero-version">v<?= e($version) ?></span>
     </div>
 
+    <section class="potts-hero-section">
+        <header><h3><?= e($t('Family tree')) ?></h3></header>
+        <div class="potts-hero-card-body">
+            <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="<?= e($t('Select family tree')) ?>">
+                <?php foreach ($tree_choices as $choice) : ?>
+                    <a href="<?= e($choice['url']) ?>" class="btn <?= $choice['id'] === $tree_id ? 'btn-primary' : 'btn-outline-secondary' ?>" <?= $choice['id'] === $tree_id ? 'aria-current="page"' : '' ?>><?= e($choice['title']) ?></a>
+                <?php endforeach ?>
+            </nav>
+            <p><?= e(I18N::translate('Editing slideshow for: %s', $tree_title)) ?></p>
+            <?php if ($can_migrate) : ?>
+                <div class="alert alert-warning">
+                    <p><?= e($t('An existing site-wide slideshow was found. Choose the tree that owns its photographs and text before copying it. Other trees will not receive these images. The original files and settings will be retained.')) ?></p>
+                    <form method="post" action="<?= e($action_url) ?>">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="tree_id" value="<?= e((string) $tree_id) ?>">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="confirm-legacy-tree" name="confirm_legacy_tree" value="<?= e((string) $tree_id) ?>" required>
+                            <label class="form-check-label" for="confirm-legacy-tree"><?= e(I18N::translate('I confirm that the existing slideshow belongs to %s.', $tree_title)) ?></label>
+                        </div>
+                        <button class="btn btn-outline-primary" type="submit" name="task" value="migrate_legacy"><?= e($t('Copy existing slideshow to this tree')) ?></button>
+                    </form>
+                </div>
+            <?php endif ?>
+        </div>
+    </section>
+
     <form method="post" action="<?= e($action_url) ?>" enctype="multipart/form-data">
         <?= csrf_field() ?>
+        <input type="hidden" name="tree_id" value="<?= e((string) $tree_id) ?>">
 
         <section class="potts-hero-preview-card" aria-label="<?= e($t('Hero preview')) ?>">
             <header>

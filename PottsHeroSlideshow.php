@@ -13,6 +13,9 @@ namespace PottsHeroSlideshow;
 use Fig\Http\Message\StatusCodeInterface;
 use Fisharebest\Localization\Translation;
 use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\DB;
+use Fisharebest\Webtrees\Services\TreeService;
+use RuntimeException;
 use Fisharebest\Webtrees\Http\Exceptions\HttpAccessDeniedException;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\I18N;
@@ -228,15 +231,18 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
      */
     public function getBlock(Tree $tree, int $block_id, string $context, array $config = []): string
     {
+        if ($this->accessLevel($tree, ModuleBlockInterface::class) < Auth::accessLevel($tree)) {
+            return '';
+        }
         $this->pushAssets();
 
-        $settings = $this->settings();
+        $settings = $this->settings($tree);
 
         if ($settings['ENABLED'] !== '1') {
             return '';
         }
 
-        $slides = array_values(array_filter($this->slides(), static fn (array $slide): bool => $slide['enabled'] === '1'));
+        $slides = array_values(array_filter($this->slides($tree), static fn (array $slide): bool => $slide['enabled'] === '1'));
 
         $content = view('potts-hero-slideshow::block/hero', [
             'settings' => $settings,
@@ -264,6 +270,12 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
     public function getAdminAction(ServerRequestInterface $request): ResponseInterface
     {
         $this->assertAdministrator($request);
+        $trees = $this->accessibleTrees();
+        if ($trees === []) {
+            throw new HttpNotFoundException();
+        }
+        $id = Validator::queryParams($request)->integer('tree_id', $trees[0]->id());
+        $tree = $this->treeById($id, $trees);
         $this->layout = Webtrees::LAYOUT_ADMINISTRATION;
 
         View::registerNamespace('potts-hero-slideshow', $this->resourcesFolder() . 'views/');
@@ -275,8 +287,16 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
                 'module' => $this->name(),
                 'action' => 'Admin',
             ]),
-            'settings'           => $this->settings(),
-            'slides'             => $this->slides(),
+            'tree_id'            => $tree->id(),
+            'tree_title'         => $tree->title(),
+            'tree_choices'       => array_map(fn (Tree $item): array => [
+                'id' => $item->id(),
+                'title' => $item->title(),
+                'url' => $this->adminUrl($item),
+            ], $trees),
+            'can_migrate'        => !$this->configured($tree) && $this->hasLegacySettings() && $this->getPreference('LEGACY_ADOPTED_TREE_ID') === '',
+            'settings'           => $this->settings($tree),
+            'slides'             => $this->slides($tree),
             'layout_choices'     => $this->layoutChoices(),
             'fit_choices'        => $this->fitChoices(),
             'frame_choices'      => $this->frameChoices(),
@@ -300,64 +320,128 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
 
         $parsed = $request->getParsedBody();
         $data   = is_array($parsed) ? $parsed : [];
-        $task   = isset($data['task']) && is_string($data['task']) ? $data['task'] : 'save';
+        $tree = $this->treeById(Validator::parsedBody($request)->integer('tree_id', 0), $this->accessibleTrees());
+        $task = isset($data['task']) && is_string($data['task']) ? $data['task'] : 'save';
+
+        if ($task === 'migrate_legacy') {
+            if (($data['confirm_legacy_tree'] ?? '') !== (string) $tree->id()) {
+                throw new HttpAccessDeniedException();
+            }
+            try {
+                $this->migrateLegacy($tree);
+            } catch (RuntimeException|\JsonException|\ErrorException $exception) {
+                return redirect($this->adminUrl($tree, ['error' => I18N::translate('The existing slideshow could not be copied safely. Original settings and images have been retained. Check the data directory and try again.')]));
+            }
+
+            return redirect($this->adminUrl($tree, ['saved' => '1']));
+        }
 
         if (isset($data['delete_slide']) && is_string($data['delete_slide']) && $data['delete_slide'] !== '') {
-            $this->deleteSlide($data['delete_slide']);
+            $this->deleteSlide($tree, $data['delete_slide']);
 
-            return redirect(route('module', [
-                'module'  => $this->name(),
-                'action'  => 'Admin',
-                'deleted' => '1',
-            ]));
+            return redirect($this->adminUrl($tree, ['deleted' => '1']));
         }
 
         if ($task === 'reset') {
-            foreach (self::DEFAULTS as $key => $value) {
-                $this->setPreference($key, $value);
+            foreach ($this->defaultsForTree($tree) as $key => $value) {
+                if ($key !== 'SLIDES_JSON') {
+                    $this->setTreePreference($tree, $key, $value);
+                }
             }
+            $this->setTreePreference($tree, 'CONFIGURED', '1');
 
-            return redirect(route('module', [
-                'module' => $this->name(),
-                'action' => 'Admin',
-                'saved'  => '1',
-            ]));
+            return redirect($this->adminUrl($tree, ['saved' => '1']));
         }
 
-        $this->saveSettings($data);
-        $this->saveSlides($data);
+        $this->saveSettings($tree, $data);
+        $this->saveSlides($tree, $data);
+        $this->setTreePreference($tree, 'CONFIGURED', '1');
 
-        $uploaded = $this->handleUploads($request);
+        $uploaded = $this->handleUploads($tree, $request);
 
-        return redirect(route('module', [
-            'module'   => $this->name(),
-            'action'   => 'Admin',
-            $uploaded ? 'uploaded' : 'saved' => '1',
-        ]));
+        return redirect($this->adminUrl($tree, [$uploaded ? 'uploaded' : 'saved' => '1']));
     }
 
     public function getImageAction(ServerRequestInterface $request): ResponseInterface
     {
-        $file = Validator::queryParams($request)->string('file', '');
-        $file = basename($file);
-        $path = $this->imageDirectory() . $file;
+        $tree = $this->treeById(Validator::queryParams($request)->integer('tree_id', 0), $this->accessibleTrees());
+        $user = Validator::attributes($request)->user();
+        $admin = Auth::isAdmin($user);
 
-        if ($file === '' || !is_file($path) || !is_readable($path)) {
+        if (!$admin && $this->accessLevel($tree, ModuleBlockInterface::class) < Auth::accessLevel($tree, $user)) {
             throw new HttpNotFoundException();
         }
 
-        $extension = strtolower((string) pathinfo($file, PATHINFO_EXTENSION));
-        $mime      = self::IMAGE_MIME_TYPES[$extension] ?? (mime_content_type($path) ?: 'application/octet-stream');
-        $content   = file_get_contents($path);
+        $file = Validator::queryParams($request)->string('file', '');
+        $path = $this->resolveImagePath($tree, $file, $admin);
+        $content = file_get_contents($path);
 
         if ($content === false) {
             throw new HttpNotFoundException();
         }
 
         return Registry::responseFactory()->response($content, StatusCodeInterface::STATUS_OK, [
-            'content-type'   => $mime,
-            'content-length' => (string) filesize($path),
-            'cache-control'  => 'public, max-age=86400',
+            'content-type'   => self::IMAGE_MIME_TYPES[strtolower((string) pathinfo($file, PATHINFO_EXTENSION))],
+            'content-length' => (string) strlen($content),
+            'cache-control'  => 'private, no-store',
+            'x-content-type-options' => 'nosniff',
+        ]);
+    }
+
+    /** @return array<int,Tree> Only trees accessible to the authenticated webtrees user. */
+    private function accessibleTrees(): array
+    {
+        return Registry::container()->get(TreeService::class)->all()->values()->all();
+    }
+
+    /** @param array<int,Tree> $trees */
+    private function treeById(int $id, array $trees): Tree
+    {
+        foreach ($trees as $tree) {
+            if ($tree->id() === $id) {
+                return $tree;
+            }
+        }
+        throw new HttpNotFoundException();
+    }
+
+    private function adminUrl(Tree $tree, array $params = []): string
+    {
+        return route('module', [
+            'module' => $this->name(),
+            'action' => 'Admin',
+            'tree_id' => $tree->id(),
+        ] + $params);
+    }
+
+    private function configured(Tree $tree): bool
+    {
+        return $this->treePreference($tree, 'CONFIGURED', '0') === '1';
+    }
+
+    private function treePreference(Tree $tree, string $key, string $default): string
+    {
+        return $tree->getPreference('POTTS_HERO_' . $key, $default);
+    }
+
+    private function setTreePreference(Tree $tree, string $key, string $value): void
+    {
+        $tree->setPreference('POTTS_HERO_' . $key, $value);
+    }
+
+    /** @return array<string,string> */
+    private function defaultsForTree(Tree $tree): array
+    {
+        return array_replace(self::DEFAULTS, [
+            'KICKER' => I18N::translate('Family history'),
+            'TITLE' => I18N::translate('Welcome to %s', $tree->title()),
+            'SUBTITLE' => '',
+            'BUTTON_1_TEXT' => I18N::translate('Explore the tree'),
+            'BUTTON_1_URL' => '',
+            'BUTTON_2_TEXT' => '',
+            'BUTTON_2_URL' => '',
+            'SHOW_BUTTON_1' => '0',
+            'SHOW_BUTTON_2' => '0',
         ]);
     }
 
@@ -371,16 +455,17 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
     }
 
     /** @return array<string,string> */
-    private function settings(): array
+    private function settings(Tree $tree): array
     {
         $settings = [];
+        $configured = $this->configured($tree);
 
-        foreach (self::DEFAULTS as $key => $default) {
+        foreach ($this->defaultsForTree($tree) as $key => $default) {
             if ($key === 'SLIDES_JSON') {
                 continue;
             }
 
-            $settings[$key] = $this->getPreference($key, $default);
+            $settings[$key] = $configured ? $this->treePreference($tree, $key, $default) : $default;
         }
 
         foreach (['ENABLED', 'SHOW_BUTTON_1', 'SHOW_BUTTON_2', 'DOTS', 'RANDOM_START'] as $key) {
@@ -428,120 +513,145 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
     }
 
     /** @param array<string,mixed> $data */
-    private function saveSettings(array $data): void
+    private function saveSettings(Tree $tree, array $data): void
     {
         foreach (['ENABLED', 'SHOW_BUTTON_1', 'SHOW_BUTTON_2', 'DOTS', 'RANDOM_START'] as $key) {
             $field = strtolower($key);
-            $this->setPreference($key, isset($data[$field]) && (string) $data[$field] === '1' ? '1' : '0');
+            $this->setTreePreference($tree, $key, isset($data[$field]) && (string) $data[$field] === '1' ? '1' : '0');
         }
 
         foreach (['KICKER', 'TITLE', 'SUBTITLE', 'BUTTON_1_TEXT', 'BUTTON_1_URL', 'BUTTON_2_TEXT', 'BUTTON_2_URL'] as $key) {
             $field = strtolower($key);
-            $value = isset($data[$field]) && is_string($data[$field]) ? trim($data[$field]) : self::DEFAULTS[$key];
-            $this->setPreference($key, $value);
+            $value = isset($data[$field]) && is_string($data[$field]) ? trim($data[$field]) : $this->defaultsForTree($tree)[$key];
+            $this->setTreePreference($tree, $key, $value);
         }
 
         $interval = isset($data['interval']) ? (int) $data['interval'] : (int) self::DEFAULTS['INTERVAL'];
-        $this->setPreference('INTERVAL', (string) max(3500, $interval));
+        $this->setTreePreference($tree, 'INTERVAL', (string) max(3500, $interval));
 
         $transition_speed = isset($data['transition_speed']) ? (int) $data['transition_speed'] : (int) self::DEFAULTS['TRANSITION_SPEED'];
-        $this->setPreference('TRANSITION_SPEED', (string) min(5000, max(300, $transition_speed)));
+        $this->setTreePreference($tree, 'TRANSITION_SPEED', (string) min(5000, max(300, $transition_speed)));
 
         $caption_offset = isset($data['caption_offset']) ? (int) $data['caption_offset'] : (int) self::DEFAULTS['CAPTION_OFFSET'];
-        $this->setPreference('CAPTION_OFFSET', (string) min(120, max(0, $caption_offset)));
+        $this->setTreePreference($tree, 'CAPTION_OFFSET', (string) min(120, max(0, $caption_offset)));
 
         $layout = isset($data['layout']) && is_string($data['layout']) ? $data['layout'] : self::DEFAULTS['LAYOUT'];
-        $this->setPreference('LAYOUT', array_key_exists($layout, $this->layoutChoices()) ? $layout : self::DEFAULTS['LAYOUT']);
+        $this->setTreePreference($tree, 'LAYOUT', array_key_exists($layout, $this->layoutChoices()) ? $layout : self::DEFAULTS['LAYOUT']);
 
         $fit = isset($data['image_fit']) && is_string($data['image_fit']) ? $data['image_fit'] : self::DEFAULTS['IMAGE_FIT'];
-        $this->setPreference('IMAGE_FIT', array_key_exists($fit, $this->fitChoices()) ? $fit : self::DEFAULTS['IMAGE_FIT']);
+        $this->setTreePreference($tree, 'IMAGE_FIT', array_key_exists($fit, $this->fitChoices()) ? $fit : self::DEFAULTS['IMAGE_FIT']);
 
         $frame = isset($data['frame_style']) && is_string($data['frame_style']) ? $data['frame_style'] : self::DEFAULTS['FRAME_STYLE'];
-        $this->setPreference('FRAME_STYLE', array_key_exists($frame, $this->frameChoices()) ? $frame : self::DEFAULTS['FRAME_STYLE']);
+        $this->setTreePreference($tree, 'FRAME_STYLE', array_key_exists($frame, $this->frameChoices()) ? $frame : self::DEFAULTS['FRAME_STYLE']);
 
         $colour = isset($data['colour_mode']) && is_string($data['colour_mode']) ? $data['colour_mode'] : self::DEFAULTS['COLOUR_MODE'];
-        $this->setPreference('COLOUR_MODE', array_key_exists($colour, $this->colourChoices()) ? $colour : self::DEFAULTS['COLOUR_MODE']);
+        $this->setTreePreference($tree, 'COLOUR_MODE', array_key_exists($colour, $this->colourChoices()) ? $colour : self::DEFAULTS['COLOUR_MODE']);
 
         $palette = isset($data['palette']) && is_string($data['palette']) ? $data['palette'] : self::DEFAULTS['PALETTE'];
-        $this->setPreference('PALETTE', array_key_exists($palette, $this->paletteChoices()) ? $palette : self::DEFAULTS['PALETTE']);
+        $this->setTreePreference($tree, 'PALETTE', array_key_exists($palette, $this->paletteChoices()) ? $palette : self::DEFAULTS['PALETTE']);
 
         $transition = isset($data['transition']) && is_string($data['transition']) ? $data['transition'] : self::DEFAULTS['TRANSITION'];
-        $this->setPreference('TRANSITION', array_key_exists($transition, $this->transitionChoices()) ? $transition : self::DEFAULTS['TRANSITION']);
+        $this->setTreePreference($tree, 'TRANSITION', array_key_exists($transition, $this->transitionChoices()) ? $transition : self::DEFAULTS['TRANSITION']);
 
         $caption_style = isset($data['caption_style']) && is_string($data['caption_style']) ? $data['caption_style'] : self::DEFAULTS['CAPTION_STYLE'];
-        $this->setPreference('CAPTION_STYLE', array_key_exists($caption_style, $this->captionChoices()) ? $caption_style : self::DEFAULTS['CAPTION_STYLE']);
+        $this->setTreePreference($tree, 'CAPTION_STYLE', array_key_exists($caption_style, $this->captionChoices()) ? $caption_style : self::DEFAULTS['CAPTION_STYLE']);
     }
 
     /** @return array<int,array<string,string>> */
-    private function slides(): array
+    private function slides(Tree $tree): array
     {
-        $saved = json_decode($this->getPreference('SLIDES_JSON', self::DEFAULTS['SLIDES_JSON']), true);
-        $saved = is_array($saved) ? $saved : [];
-        $known = [];
-
-        foreach ($saved as $slide) {
-            if (!is_array($slide) || !isset($slide['file']) || !is_string($slide['file'])) {
-                continue;
-            }
-
-            $file = basename($slide['file']);
-
-            if (!$this->isAllowedImageFilename($file)) {
-                continue;
-            }
-
-            $known[$file] = [
-                'file'       => $file,
-                'caption'    => isset($slide['caption']) && is_string($slide['caption']) ? $slide['caption'] : '',
-                'alt'        => isset($slide['alt']) && is_string($slide['alt']) ? $slide['alt'] : '',
-                'enabled'    => isset($slide['enabled']) && (string) $slide['enabled'] === '1' ? '1' : '0',
-                'sort'       => isset($slide['sort']) ? (string) (int) $slide['sort'] : '0',
-                'focal'      => isset($slide['focal']) && is_string($slide['focal']) && array_key_exists($slide['focal'], $this->focalChoices()) ? $slide['focal'] : 'center',
-                'image_url'  => $this->imageUrl($file),
-            ];
+        if (!$this->configured($tree)) {
+            return [];
         }
 
-        foreach ($this->imageFiles() as $file) {
-            if (!isset($known[$file])) {
-                $known[$file] = [
-                    'file'       => $file,
-                    'caption'    => '',
-                    'alt'        => '',
-                    'enabled'    => '1',
-                    'sort'       => (string) (count($known) + 1),
-                    'focal'      => 'center',
-                    'image_url'  => $this->imageUrl($file),
-                ];
-            }
+        $slides = $this->registeredSlides($tree);
+        $slides = array_values(array_filter($slides, fn (array $slide): bool =>
+            $this->isImage($this->imageDirectory($tree) . $slide['file'], $slide['file'])
+        ));
+
+        foreach ($slides as &$slide) {
+            $slide['image_url'] = $this->imageUrl($tree, $slide['file']);
         }
-
-        $slides = array_values(array_filter($known, fn (array $slide): bool => is_file($this->imageDirectory() . $slide['file'])));
-
-        usort($slides, static function (array $a, array $b): int {
-            $sort_a = (int) ($a['sort'] ?? 0);
-            $sort_b = (int) ($b['sort'] ?? 0);
-
-            return $sort_a <=> $sort_b ?: strcmp((string) $a['file'], (string) $b['file']);
-        });
+        unset($slide);
 
         return $slides;
     }
 
+    /** @return array<int,array<string,string>> */
+    private function decodeSlides(string $json): array
+    {
+        $saved = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        $known = [];
+
+        foreach (is_array($saved) ? $saved : [] as $slide) {
+            if (!is_array($slide) || !isset($slide['file']) || !is_string($slide['file']) || !$this->isAllowedImageFilename($slide['file'])) {
+                continue;
+            }
+
+            $file = $slide['file'];
+            $known[$file] = [
+                'file'    => $file,
+                'caption' => isset($slide['caption']) && is_string($slide['caption']) ? $slide['caption'] : '',
+                'alt'     => isset($slide['alt']) && is_string($slide['alt']) ? $slide['alt'] : '',
+                'enabled' => isset($slide['enabled']) && (string) $slide['enabled'] === '1' ? '1' : '0',
+                'sort'    => (string) (int) ($slide['sort'] ?? 0),
+                'focal'   => isset($slide['focal']) && is_string($slide['focal']) && array_key_exists($slide['focal'], $this->focalChoices()) ? $slide['focal'] : 'center',
+            ];
+        }
+
+        $slides = array_values($known);
+        usort($slides, static fn (array $a, array $b): int => (int) $a['sort'] <=> (int) $b['sort'] ?: strcmp($a['file'], $b['file']));
+        return $slides;
+    }
+
+    /** @return array<int,array<string,string>> */
+    private function registeredSlides(Tree $tree): array
+    {
+        if (!$this->configured($tree)) {
+            return [];
+        }
+        try {
+            return $this->decodeSlides($this->treePreference($tree, 'SLIDES_JSON', '[]'));
+        } catch (\JsonException) {
+            // Corrupt metadata must not expose unregistered files.
+            return [];
+        }
+    }
+
+    private function resolveImagePath(Tree $tree, string $file, bool $admin): string
+    {
+        if (!$this->configured($tree) || !$this->isAllowedImageFilename($file) ||
+            (!$admin && $this->treePreference($tree, 'ENABLED', '1') !== '1')) {
+            throw new HttpNotFoundException();
+        }
+
+        foreach ($this->registeredSlides($tree) as $slide) {
+            if ($slide['file'] === $file && ($admin || $slide['enabled'] === '1')) {
+                $path = $this->imageDirectory($tree) . $file;
+                if ($this->isImage($path, $file)) {
+                    return $path;
+                }
+            }
+        }
+
+        throw new HttpNotFoundException();
+    }
+
     /** @param array<string,mixed> $data */
-    private function saveSlides(array $data): void
+    private function saveSlides(Tree $tree, array $data): void
     {
         $slides_input = isset($data['slides']) && is_array($data['slides']) ? $data['slides'] : [];
         $slides = [];
 
-        foreach ($this->slides() as $slide) {
+        foreach ($this->registeredSlides($tree) as $slide) {
             $file = $slide['file'];
             $input = isset($slides_input[$file]) && is_array($slides_input[$file]) ? $slides_input[$file] : [];
 
             $caption = isset($input['caption']) && is_string($input['caption']) ? trim($input['caption']) : $slide['caption'];
             $alt     = isset($input['alt']) && is_string($input['alt']) ? trim($input['alt']) : $slide['alt'];
             $sort    = isset($input['sort']) ? (string) (int) $input['sort'] : $slide['sort'];
-            $enabled = isset($input['enabled']) && (string) $input['enabled'] === '1' ? '1' : '0';
-            $focal   = isset($input['focal']) && is_string($input['focal']) && array_key_exists($input['focal'], $this->focalChoices()) ? $input['focal'] : 'center';
+            $enabled = $input === [] ? $slide['enabled'] : (isset($input['enabled']) && (string) $input['enabled'] === '1' ? '1' : '0');
+            $focal   = isset($input['focal']) && is_string($input['focal']) && array_key_exists($input['focal'], $this->focalChoices()) ? $input['focal'] : $slide['focal'];
 
             $slides[] = [
                 'file'    => $file,
@@ -553,10 +663,10 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
             ];
         }
 
-        $this->setPreference('SLIDES_JSON', (string) json_encode($slides, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
+        $this->setTreePreference($tree, 'SLIDES_JSON', (string) json_encode($slides, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
     }
 
-    private function handleUploads(ServerRequestInterface $request): bool
+    private function handleUploads(Tree $tree, ServerRequestInterface $request): bool
     {
         $uploaded_files = $request->getUploadedFiles();
         $files = $uploaded_files['hero_images'] ?? [];
@@ -570,8 +680,8 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         }
 
         $uploaded = false;
-        $slides = $this->slides();
-        $next_sort = count($slides) + 1;
+        $slides = $this->registeredSlides($tree);
+        $next_sort = max([0, ...array_map(static fn (array $slide): int => (int) $slide['sort'], $slides)]) + 1;
 
         foreach ($files as $file) {
             if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
@@ -589,14 +699,12 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
             $base = (string) preg_replace('/[^a-z0-9]+/', '-', $base);
             $base = trim($base, '-') ?: 'hero-image';
             $filename = $base . '-' . bin2hex(random_bytes(4)) . '.' . $extension;
-            $destination = $this->imageDirectory() . $filename;
+            $destination = $this->imageDirectory($tree) . $filename;
 
-            $this->ensureImageDirectory();
+            $this->ensureImageDirectory($tree);
             $file->moveTo($destination);
 
-            $detected_mime = mime_content_type($destination) ?: '';
-
-            if ($detected_mime !== '' && $detected_mime !== 'application/octet-stream' && !in_array($detected_mime, array_values(self::IMAGE_MIME_TYPES), true)) {
+            if (!$this->isImage($destination, $filename)) {
                 @unlink($destination);
                 continue;
             }
@@ -614,82 +722,171 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         }
 
         if ($uploaded) {
-            $this->setPreference('SLIDES_JSON', (string) json_encode($slides, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
+            $this->setTreePreference($tree, 'SLIDES_JSON', (string) json_encode($slides, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
         }
 
         return $uploaded;
     }
 
-    private function deleteSlide(string $file): void
+    private function deleteSlide(Tree $tree, string $file): void
     {
-        $file = basename($file);
-        $path = $this->imageDirectory() . $file;
-
-        if ($this->isAllowedImageFilename($file) && is_file($path)) {
-            @unlink($path);
+        if (!$this->configured($tree) || !$this->isAllowedImageFilename($file)) {
+            throw new HttpNotFoundException();
         }
 
-        $slides = array_values(array_filter($this->slides(), static fn (array $slide): bool => $slide['file'] !== $file));
-        $this->setPreference('SLIDES_JSON', (string) json_encode($slides, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
-    }
+        $slides = $this->decodeSlides($this->treePreference($tree, 'SLIDES_JSON', '[]'));
+        $found = array_values(array_filter($slides, static fn (array $slide): bool => $slide['file'] === $file));
 
-    /** @return array<int,string> */
-    private function imageFiles(): array
-    {
-        $this->ensureImageDirectory();
-        $files = scandir($this->imageDirectory());
-
-        if ($files === false) {
-            return [];
+        if ($found === []) {
+            throw new HttpNotFoundException();
         }
 
-        $image_files = [];
-
-        foreach ($files as $file) {
-            if ($this->isAllowedImageFilename($file) && is_file($this->imageDirectory() . $file)) {
-                $image_files[] = $file;
-            }
+        $slides = array_values(array_filter($slides, static fn (array $slide): bool => $slide['file'] !== $file));
+        // Revoke access before removing the file. Unregistered files are never served.
+        $this->setTreePreference($tree, 'SLIDES_JSON', json_encode($slides, JSON_THROW_ON_ERROR));
+        $path = $this->imageDirectory($tree) . $file;
+        if (is_file($path) && !is_link($path)) {
+            unlink($path);
         }
-
-        return $image_files;
     }
 
     private function isAllowedImageFilename(string $file): bool
     {
         $extension = strtolower((string) pathinfo($file, PATHINFO_EXTENSION));
 
-        return $file === basename($file) && array_key_exists($extension, self::IMAGE_MIME_TYPES);
+        return $file === basename($file) && !str_contains($file, '\\') && !str_contains($file, "\0") && array_key_exists($extension, self::IMAGE_MIME_TYPES);
     }
 
-    private function imageDirectory(): string
+    private function isImage(string $path, string $file): bool
+    {
+        if (!$this->isAllowedImageFilename($file) || !is_file($path) || is_link($path) || is_link(dirname($path)) || is_link(rtrim($this->legacyDirectory(), '/')) || !is_readable($path)) {
+            return false;
+        }
+
+        return mime_content_type($path) === self::IMAGE_MIME_TYPES[strtolower((string) pathinfo($file, PATHINFO_EXTENSION))];
+    }
+
+    private function legacyDirectory(): string
     {
         return Webtrees::DATA_DIR . 'potts-hero-slideshow/';
     }
 
-    private function ensureImageDirectory(): void
+    private function imageDirectory(Tree $tree): string
     {
-        $directory = $this->imageDirectory();
+        return $this->legacyDirectory() . 'tree-v2-' . $tree->id() . '/';
+    }
 
-        if (!is_dir($directory)) {
-            mkdir($directory, 0775, true);
+    private function protectDirectory(string $directory): void
+    {
+        if (is_link(rtrim($directory, '/')) || (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory))) {
+            throw new RuntimeException('Unable to create slideshow directory');
         }
-
         $htaccess = $directory . '.htaccess';
-
-        if (!is_file($htaccess)) {
-            @file_put_contents($htaccess, "Require all denied\nDeny from all\n");
+        if (is_link($htaccess) || (!is_file($htaccess) && file_put_contents($htaccess, "Require all denied\nDeny from all\n") === false)) {
+            throw new RuntimeException('Unable to protect slideshow directory');
         }
     }
 
-    private function imageUrl(string $file): string
+    private function ensureImageDirectory(Tree $tree): void
+    {
+        $this->protectDirectory($this->legacyDirectory());
+        $this->protectDirectory($this->imageDirectory($tree));
+    }
+
+    private function hasLegacySettings(): bool
+    {
+        foreach (self::DEFAULTS as $key => $value) {
+            if ($this->getPreference($key, "\0") !== "\0") {
+                return true;
+            }
+        }
+        $root = $this->legacyDirectory();
+        if (is_dir($root) && !is_link(rtrim($root, '/'))) {
+            foreach (scandir($root) ?: [] as $file) {
+                if ($this->isAllowedImageFilename($file) && is_file($root . $file)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Explicit administrator-only copy; never called during page or image rendering. */
+    private function migrateLegacy(Tree $tree): void
+    {
+        $this->ensureImageDirectory($tree);
+        $lock_path = $this->legacyDirectory() . '.migration.lock';
+        if (is_link($lock_path)) {
+            throw new RuntimeException('Invalid migration lock');
+        }
+        $lock = fopen($lock_path, 'c');
+        if ($lock === false) {
+            throw new RuntimeException('Unable to lock legacy slideshow');
+        }
+
+        try {
+            if (!flock($lock, LOCK_EX) || !$this->hasLegacySettings() || $this->configured($tree) || $this->getPreference('LEGACY_ADOPTED_TREE_ID') !== '') {
+                throw new RuntimeException('Legacy slideshow already assigned or tree configured');
+            }
+
+            $settings = [];
+            foreach (self::DEFAULTS as $key => $default) {
+                $settings[$key] = $this->getPreference($key, $default);
+            }
+
+            $slides = $this->decodeSlides($settings['SLIDES_JSON']);
+            $known = array_column($slides, 'file');
+            // Legacy versions automatically displayed loose images in the global folder.
+            foreach (scandir($this->legacyDirectory()) ?: [] as $file) {
+                if ($this->isAllowedImageFilename($file) && is_file($this->legacyDirectory() . $file) && !in_array($file, $known, true)) {
+                    $slides[] = ['file' => $file, 'caption' => '', 'alt' => '', 'enabled' => '1', 'sort' => (string) (count($slides) + 1), 'focal' => 'center'];
+                }
+            }
+
+            foreach ($slides as &$slide) {
+                $file = $slide['file'];
+                $source = $this->legacyDirectory() . $file;
+                if (!$this->isImage($source, $file)) {
+                    throw new RuntimeException('Missing or invalid legacy slideshow image');
+                }
+
+                $destination = $this->imageDirectory($tree) . $file;
+                // Never overwrite any file, including a previous partial copy.
+                if (file_exists($destination) || is_link($destination)) {
+                    $file = bin2hex(random_bytes(12)) . '.' . strtolower((string) pathinfo($file, PATHINFO_EXTENSION));
+                    $destination = $this->imageDirectory($tree) . $file;
+                }
+                $source_hash = hash_file('sha256', $source);
+                if ($source_hash === false || !copy($source, $destination) || !$this->isImage($destination, $file) || $source_hash !== hash_file('sha256', $destination)) {
+                    throw new RuntimeException('Legacy slideshow copy did not verify');
+                }
+                $slide['file'] = $file;
+            }
+            unset($slide);
+
+            $settings['SLIDES_JSON'] = json_encode($slides, JSON_THROW_ON_ERROR);
+            DB::connection()->transaction(function () use ($settings, $tree): void {
+                foreach ($settings as $key => $value) {
+                    $this->setTreePreference($tree, $key, $value);
+                }
+                $this->setTreePreference($tree, 'CONFIGURED', '1');
+                $this->setPreference('LEGACY_ADOPTED_TREE_ID', (string) $tree->id());
+            });
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private function imageUrl(Tree $tree, string $file): string
     {
         return route('module', [
             'module' => $this->name(),
             'action' => 'Image',
-            'file'   => basename($file),
+            'tree_id' => $tree->id(),
+            'file'   => $file,
         ]);
     }
-
 
     /** @return array<string,string> */
     private function layoutChoices(): array
