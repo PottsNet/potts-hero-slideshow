@@ -1,0 +1,65 @@
+name: Existing media browser integration
+
+on:
+  pull_request:
+    paths:
+      - 'PottsHeroSlideshow.php'
+      - 'module.php'
+      - 'resources/**'
+      - 'tests/browser/**'
+      - '.github/workflows/browser-media.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, fileinfo, intl, mbstring, gd, zip, curl, dom, xml, iconv
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser and official webtrees
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts playwright@1.55.0
+          npx playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/hero-browser"
+          curl --fail --show-error --silent --location --retry 3 https://github.com/fisharebest/webtrees/releases/download/2.2.8/webtrees-2.2.8.zip -o "$RUNNER_TEMP/hero-browser/webtrees.zip"
+          unzip -q "$RUNNER_TEMP/hero-browser/webtrees.zip" -d "$RUNNER_TEMP/hero-browser"
+          WT="$RUNNER_TEMP/hero-browser/webtrees"
+          mkdir -p "$WT/modules_v4/potts_hero_slideshow"
+          cp module.php PottsHeroSlideshow.php README.md CHANGELOG.md RELEASE_NOTES.md LICENSE metadata.json RELEASING.md composer.json "$WT/modules_v4/potts_hero_slideshow/"
+          cp -R resources "$WT/modules_v4/potts_hero_slideshow/"
+          printf '%s\n' '1.1.0-beta.6' > "$WT/modules_v4/potts_hero_slideshow/latest-version.txt"
+          echo "WT_TEST_ROOT=$WT" >> "$GITHUB_ENV"
+      - name: Real webtrees browser and permissions test
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:8793 -t "$RUNNER_TEMP/hero-browser" > "$RUNNER_TEMP/hero-server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..15}; do
+            if curl -fsS 'http://127.0.0.1:8793/webtrees/index.php' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/browser/media-picker.mjs
+      - name: Show server errors on failure
+        if: failure()
+        run: tail -n 120 "$RUNNER_TEMP/hero-server.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hero-browser-results
+          path: ${{ runner.temp }}/hero-browser-results/*.png
+          if-no-files-found: ignore
