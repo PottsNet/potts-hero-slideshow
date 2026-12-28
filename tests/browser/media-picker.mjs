@@ -168,9 +168,13 @@ with sqlite3.connect(sys.argv[1]) as db:
   assert.equal((await guest.request.get(crossTree.href)).status(),404,'Cross-tree request must fail closed');
   await guestPage.screenshot({path:path.join(screenshots,'guest-homepage.png'),fullPage:true});
 
+  console.log('Real browser verified private FILE exclusion, actual thumbnail and direct/cross-tree denial.');
   // Real admin removal, no deletion of the original webtrees media.
   page.once('dialog',dialog=>dialog.accept());
-  await page.locator('.potts-hero-slide-row').filter({hasText:'public.png'}).getByRole('button',{name:'Remove',exact:true}).click();
+  await Promise.all([
+    page.waitForURL(url=>url.searchParams.get('deleted')==='1',{timeout:15000}),
+    page.locator('.potts-hero-slide-row').filter({hasText:'public.png'}).getByRole('button',{name:'Remove',exact:true}).click(),
+  ]);
   await requireText(page.locator('.potts-hero-notice').first(),/The slide has been removed/);
   assert.equal(await page.locator('.potts-hero-slide-row').count(),1);
   assert.deepEqual(fs.readFileSync(path.join(mediaDirectory,'public.png')),originalImage);
