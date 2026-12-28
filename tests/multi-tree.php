@@ -345,6 +345,7 @@ echo "Reference registration, exact FILE selection, per-viewer privacy, tree bou
 DB::connection()->statement('CREATE TABLE default_resn (gedcom_id INTEGER, xref TEXT, tag_type TEXT, resn TEXT)');
 DB::connection()->statement('CREATE TABLE link (l_file INTEGER, l_from TEXT, l_to TEXT, l_type TEXT)');
 Registry::container()->set(\Fisharebest\Webtrees\Services\UserService::class, new \Fisharebest\Webtrees\Services\UserService());
+Registry::elementFactory(new \Fisharebest\Webtrees\Factories\ElementFactory());
 $mediaTree->setPreference('HIDE_LIVE_PEOPLE', '1');
 DB::table('module_privacy')->where('gedcom_id', '=', 7104)->delete();
 Registry::cache(new CacheFactory());
