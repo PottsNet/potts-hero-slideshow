@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-beta.6 (test candidate)
+
+- Add existing family-tree media by reference, including explicit selection for media records containing multiple images (#10).
+- Recheck tree, record and FILE-fact privacy, pending changes and file availability when rendering slides or serving images; use webtrees watermarked thumbnails with private, no-store responses.
+- Keep uploads compatible; remove references without deleting the original media.
+
+
 ## 1.1.0-beta.5
 
 - Fix the 255-character storage limit for per-tree slide metadata and long text on webtrees 2.2.

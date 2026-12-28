@@ -184,3 +184,158 @@ check(!is_file($betaDir . 'beta.png'), 'Selected slide not deleted');
 check(is_file($root . 'legacy.png') && is_file(call($module, 'resolveImagePath', $alpha, $legacy['file'], true)), 'Delete affected other tree or legacy image');
 
 echo "Multi-tree settings, explicit migration, failure/retry, file isolation, registration, visibility, direct image permissions and private caching passed.\n";
+
+// Existing media references use the normal tree and viewer access levels. The
+// fixtures expose controllable record/FILE privacy, pending updates and real
+// local files, while using the actual core MediaFile, Auth and request classes.
+class ReferenceTree extends \Fisharebest\Webtrees\Tree {
+    public \League\Flysystem\FilesystemOperator $fixtureFilesystem;
+    public function mediaFilesystem(): \League\Flysystem\FilesystemOperator {
+        return $this->fixtureFilesystem;
+    }
+}
+class ReferenceMember extends GuestUser {
+    public function id(): int { return 92; }
+}
+class ReferenceMedia extends \Fisharebest\Webtrees\Media {
+    public int $maximumAccess = Auth::PRIV_PRIVATE;
+    public bool $pendingChange = false;
+    public array $fileFacts = [];
+    public array $fileAccess = [];
+    public function canShow(?int $access_level = null): bool {
+        return $access_level !== null && $access_level <= $this->maximumAccess;
+    }
+    public function isPendingAddition(): bool { return $this->pendingChange; }
+    public function facts(array $filter = [], bool $sort = false, ?int $access_level = null, bool $ignore_deleted = false): Collection {
+        if (!$this->canShow($access_level)) return new Collection();
+        return (new Collection($this->fileFacts))->filter(fn($fact) =>
+            ($filter === [] || in_array('FILE', $filter, true)) &&
+            $access_level <= ($this->fileAccess[$fact->id()] ?? Auth::PRIV_PRIVATE) &&
+            (!$ignore_deleted || !$fact->isPendingDeletion()));
+    }
+}
+class ReferenceMediaFactory extends \Fisharebest\Webtrees\Factories\MediaFactory {
+    public array $records = [];
+    public function make(string $xref, Tree $tree, ?string $gedcom = null): ?\Fisharebest\Webtrees\Media {
+        return $this->records[$tree->id()][$xref] ?? null;
+    }
+}
+class ReferenceImageFactory extends \Fisharebest\Webtrees\Factories\ImageFactory {
+    public array $requests = [];
+    public function __construct() {}
+    public function thumbnailNeedsWatermark(\Fisharebest\Webtrees\MediaFile $file, UserInterface $user): bool {
+        return Auth::accessLevel($file->media()->tree(), $user) !== Auth::PRIV_NONE;
+    }
+    public function mediaFileThumbnailResponse(\Fisharebest\Webtrees\MediaFile $media_file, int $width, int $height, string $fit, bool $add_watermark): \Psr\Http\Message\ResponseInterface {
+        $this->requests[] = [$media_file->factId(), $width, $height, $fit, $add_watermark];
+        return Registry::responseFactory()->response($media_file->media()->tree()->mediaFilesystem()->read($media_file->filename()), 200, [
+            'content-type'=>'image/png', 'cache-control'=>'public,max-age=31536000',
+        ]);
+    }
+}
+$mediaTree = new ReferenceTree(7104, 'fixture-7104', 'Media tree', '', 'fixture.ged', true, false, null, null);
+$mediaFolder = $root . 'reference-test-media';
+mkdir($mediaFolder);
+$mediaTree->fixtureFilesystem = new \League\Flysystem\Filesystem(new \League\Flysystem\Local\LocalFilesystemAdapter($mediaFolder));
+$mediaTree->mediaFilesystem()->write('first.png', $png);
+$mediaTree->mediaFilesystem()->write('second.png', $png);
+$mediaTree->mediaFilesystem()->write('document.pdf', '%PDF-1.7');
+$service->visible = [$alpha, $beta, $gamma, $mediaTree];
+$member = new ReferenceMember();
+$mediaTree->setUserPreference($member, UserInterface::PREF_TREE_ROLE, UserInterface::ROLE_MEMBER);
+$mediaFactory = new ReferenceMediaFactory();
+Registry::mediaFactory($mediaFactory);
+$imageFactory = new ReferenceImageFactory();
+Registry::imageFactory($imageFactory);
+$record = new ReferenceMedia('M1', '0 @M1@ OBJE', null, $mediaTree);
+$fact = static fn(string $file) => new \Fisharebest\Webtrees\Fact('1 FILE ' . $file, $record, md5('1 FILE ' . $file));
+$first = $fact('first.png');
+$second = $fact('second.png');
+$remote = $fact('https://example.invalid/remote.png');
+$pending = $fact('pending.png');
+$pending->setPendingAddition();
+$mediaTree->mediaFilesystem()->write('pending.png', $png);
+$record->fileFacts = [$first, $second, $remote, $fact('document.pdf'), $fact('missing.png'), $pending];
+$mediaFactory->records[7104]['M1'] = $record;
+$record->fileAccess[$second->id()] = Auth::PRIV_USER;
+check(count(call($module, 'eligibleMediaFiles', $record, $guest)) === 1, 'Guest media files must exclude private, external, missing, non-image and pending files');
+check(count(call($module, 'eligibleMediaFiles', $record, $member)) === 2, 'Member can see both eligible files');
+
+$add_request = fn(string $xref, string $id, UserInterface $user, int $treeId = 7104) =>
+    (new ServerRequest('POST', 'https://example.test/module'))->withAttribute('user', $user)
+        ->withParsedBody(['tree_id'=>(string)$treeId, 'task'=>'add_media','hero_media_xref'=>$xref,'hero_media_fact_id'=>$id]);
+try {
+    $module->postAdminAction($add_request('M1', $first->id(), $guest));
+    throw new RuntimeException('Guest added media');
+} catch (\Fisharebest\Webtrees\Http\Exceptions\HttpAccessDeniedException) {}
+$select_response = $module->postAdminAction($add_request('M1', '', $admin));
+check(str_contains($select_response->getHeaderLine('Location'), 'media_xref=M1'), 'Multiple eligible images require explicit file choice');
+check(!call($module, 'configured', $mediaTree), 'File choice must not register a slide prematurely');
+$bad = $module->postAdminAction($add_request('M1', $remote->id(), $admin));
+check(str_contains($bad->getHeaderLine('Location'), 'error='), 'External FILE cannot be selected');
+$foreign = $module->postAdminAction($add_request('M1', $first->id(), $admin, 7102));
+check(str_contains($foreign->getHeaderLine('Location'), 'error='), 'Unregistered media in another tree rejected');
+foreach ([$first, $second] as $item) {
+    $added = $module->postAdminAction($add_request('M1', $item->id(), $admin));
+    check(str_contains($added->getHeaderLine('Location'), 'linked=1'), 'Eligible media file added');
+}
+$duplicate = $module->postAdminAction($add_request('M1', $first->id(), $admin));
+check(str_contains($duplicate->getHeaderLine('Location'), 'error='), 'Duplicate file reference rejected');
+$references = call($module, 'registeredSlides', $mediaTree);
+check(count($references) === 2 && $references[0]['source'] === 'media' && $references[0]['fact_id'] === $first->id(), 'Correct exact FILE reference recorded');
+$publicId = $references[0]['file'];
+$privateId = $references[1]['file'];
+check(!is_dir(call($module, 'imageDirectory', $mediaTree)), 'Existing media was not uploaded/copied into module storage');
+call($module, 'saveSlides', $mediaTree, ['slides'=>[
+    $publicId=>['caption'=>'Public caption','alt'=>'Public alt','sort'=>'2','enabled'=>'1'],
+    $privateId=>['caption'=>'Private caption','alt'=>'Private alt','sort'=>'1','enabled'=>'1'],
+]]);
+$guestSlides = call($module, 'slides', $mediaTree, false, $guest);
+check(count($guestSlides) === 1 && $guestSlides[0]['caption'] === 'Public caption', 'Private FILE caption and metadata never enter guest slideshow');
+check(count(call($module, 'slides', $mediaTree, false, $member)) === 2, 'Member sees authorised slides');
+check(call($module, 'registeredSlides', $mediaTree)[0]['file'] === $privateId, 'Referenced slides can be reordered and edited');
+$response = $module->getImageAction($request(7104, $publicId, $guest));
+check($response->getStatusCode() === 200 && $response->getHeaderLine('cache-control') === 'private, no-store', 'Referenced image has private, no-store response');
+check($imageFactory->requests[0] === [$first->id(),1600,1000,'contain',true], 'Core thumbnail called with fixed bounds and guest watermark');
+denied(fn()=>$module->getImageAction($request(7104, $privateId, $guest)), 'Private FILE image available to guest via direct action');
+check($module->getImageAction($request(7104, $privateId, $member))->getStatusCode() === 200, 'Member may retrieve authorised private FILE');
+check($module->getImageAction($request(7104, $privateId, $admin))->getStatusCode() === 200 && end($imageFactory->requests)[4] === false, 'Administrator uses correct watermark permission');
+denied(fn()=>$module->getImageAction($request(7101, $publicId, $guest)), 'Cross-tree reference exposed by guessed URL');
+
+$record->maximumAccess = Auth::PRIV_USER;
+check(call($module, 'slides', $mediaTree, false, $guest) === [], 'Record becoming private hides all slides and text');
+denied(fn()=>$module->getImageAction($request(7104, $publicId, $guest)), 'Previously visible URL bypassed changed record privacy');
+$record->maximumAccess = Auth::PRIV_PRIVATE;
+$record->pendingChange = true;
+check(call($module, 'slides', $mediaTree, false, $guest) === [], 'Pending record changes preserved privacy');
+$record->pendingChange = false;
+$first->setPendingDeletion();
+denied(fn()=>$module->getImageAction($request(7104, $publicId, $guest)), 'Pending deletion still accessible');
+$record->fileFacts = [$second, $fact('first-renamed.png')];
+$mediaTree->mediaFilesystem()->write('first-renamed.png', $png);
+$adminSlides = call($module, 'slides', $mediaTree, true, $admin);
+check(count($adminSlides) === 2 && count(array_filter($adminSlides, fn($slide)=>$slide['image_url']==='')) === 1, 'Changed FILE reference remains removable but not displayed');
+denied(fn()=>$module->getImageAction($request(7104, $publicId, $admin)), 'Selected FILE changed, module silently substituted another image');
+
+$record->fileFacts = [$first, $second];
+$first = $fact('first.png');
+$record->fileFacts[0] = $first;
+$mediaTree->mediaFilesystem()->delete('first.png');
+denied(fn()=>$module->getImageAction($request(7104, $publicId, $guest)), 'Missing file served');
+$mediaTree->mediaFilesystem()->write('first.png', $png);
+unset($mediaFactory->records[7104]['M1']);
+check(call($module, 'slides', $mediaTree, false, $guest) === [], 'Deleted media record still displayed');
+$mediaFactory->records[7104]['M1'] = $record;
+call($module, 'setTreePreference', $mediaTree, 'ENABLED', '0');
+denied(fn()=>$module->getImageAction($request(7104, $publicId, $guest)), 'Disabled slideshow leaks reference image');
+call($module, 'setTreePreference', $mediaTree, 'ENABLED', '1');
+DB::table('module_privacy')->insert(['gedcom_id'=>7104,'interface'=>ModuleBlockInterface::class,'module_name'=>$module->name(),'access_level'=>Auth::PRIV_USER]);
+Registry::cache(new CacheFactory());
+denied(fn()=>$module->getImageAction($request(7104, $publicId, $guest)), 'Reference bypassed block access level');
+$service->visible = [$alpha,$beta,$gamma];
+denied(fn()=>$module->getImageAction($request(7104, $publicId, $member)), 'Reference bypassed tree accessibility');
+$service->visible = [$alpha,$beta,$gamma,$mediaTree];
+call($module, 'deleteSlide', $mediaTree, $publicId);
+check($mediaTree->mediaFilesystem()->fileExists('first.png') && count(call($module, 'registeredSlides', $mediaTree)) === 1, 'Removing reference touched original file or other reference');
+check(call($module, 'decodeSlides', json_encode([['file'=>'media-'.str_repeat('a',32),'source'=>'media','xref'=>'../forbidden','fact_id'=>'bad']], JSON_THROW_ON_ERROR)) === [], 'Malformed media reference cannot be registered');
+echo "Reference registration, exact FILE selection, per-viewer privacy, tree boundaries, pending/changed/deleted media, no-store, watermarks and removal checks passed.\n";

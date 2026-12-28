@@ -13,6 +13,10 @@ namespace PottsHeroSlideshow;
 use Fig\Http\Message\StatusCodeInterface;
 use Fisharebest\Localization\Translation;
 use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\Contracts\UserInterface;
+use Fisharebest\Webtrees\Gedcom;
+use Fisharebest\Webtrees\Media;
+use Fisharebest\Webtrees\MediaFile;
 use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Services\TreeService;
 use RuntimeException;
@@ -82,7 +86,7 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
     use ModuleConfigTrait;
     use ModuleBlockTrait;
 
-    private const CUSTOM_VERSION = '1.1.0-beta.5';
+    private const CUSTOM_VERSION = '1.1.0-beta.6';
     private const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/PottsNet/potts-hero-slideshow/main/latest-version.txt';
 
     /** @var array<string,string> */
@@ -277,6 +281,10 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         $id = Validator::queryParams($request)->integer('tree_id', $trees[0]->id());
         $tree = $this->treeById($id, $trees);
         $this->layout = Webtrees::LAYOUT_ADMINISTRATION;
+        $user = Validator::attributes($request)->user();
+        $selected_xref = Validator::queryParams($request)->isXref()->string('media_xref', '');
+        $selected_media = $selected_xref !== '' ? $this->accessibleMedia($tree, $selected_xref, $user) : null;
+        $media_files = $selected_media !== null ? $this->eligibleMediaFiles($selected_media, $user) : [];
 
         View::registerNamespace('potts-hero-slideshow', $this->resourcesFolder() . 'views/');
         $this->pushAssets();
@@ -296,7 +304,11 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
             ], $trees),
             'can_migrate'        => !$this->configured($tree) && $this->hasLegacySettings() && $this->getPreference('LEGACY_ADOPTED_TREE_ID') === '',
             'settings'           => $this->settings($tree),
-            'slides'             => $this->slides($tree),
+            'slides'             => $this->slides($tree, true, $user),
+            'tree'               => $tree,
+            'selected_media'     => $selected_media,
+            'media_files'        => $media_files,
+            'linked'             => Validator::queryParams($request)->boolean('linked', false),
             'layout_choices'     => $this->layoutChoices(),
             'fit_choices'        => $this->fitChoices(),
             'frame_choices'      => $this->frameChoices(),
@@ -322,6 +334,30 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         $data   = is_array($parsed) ? $parsed : [];
         $tree = $this->treeById(Validator::parsedBody($request)->integer('tree_id', 0), $this->accessibleTrees());
         $task = isset($data['task']) && is_string($data['task']) ? $data['task'] : 'save';
+
+        if ($task === 'add_media') {
+            $user = Validator::attributes($request)->user();
+            $xref = Validator::parsedBody($request)->isXref()->string('hero_media_xref', '');
+            $fact_id = Validator::parsedBody($request)->string('hero_media_fact_id', '');
+            $media = $xref !== '' ? $this->accessibleMedia($tree, $xref, $user) : null;
+            $files = $media !== null ? $this->eligibleMediaFiles($media, $user) : [];
+            if ($files === []) {
+                return redirect($this->adminUrl($tree, ['error' => I18N::translate('Choose an accessible local image from this family tree. Pending changes, remote images and non-image files cannot be used.')]));
+            }
+
+            // Choose the file explicitly when the media object contains more than one.
+            if ($fact_id === '' && count($files) > 1) {
+                return redirect($this->adminUrl($tree, ['media_xref' => $xref]));
+            }
+            $file = $fact_id === '' ? reset($files) : ($files[$fact_id] ?? null);
+            if (!$file instanceof MediaFile) {
+                return redirect($this->adminUrl($tree, ['media_xref' => $xref, 'error' => I18N::translate('That image is no longer available. Please select it again.')]));
+            }
+            if (!$this->addMediaSlide($tree, $file)) {
+                return redirect($this->adminUrl($tree, ['error' => I18N::translate('This image is already in the slideshow.')]));
+            }
+            return redirect($this->adminUrl($tree, ['linked' => '1']));
+        }
 
         if ($task === 'migrate_legacy') {
             if (($data['confirm_legacy_tree'] ?? '') !== (string) $tree->id()) {
@@ -373,6 +409,21 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         }
 
         $file = Validator::queryParams($request)->string('file', '');
+        if ($this->isMediaSlideId($file)) {
+            $reference = $this->resolveMediaSlide($tree, $file, $user, $admin);
+            $image_factory = Registry::imageFactory();
+            // Fixed bounds prevent arbitrary resizing. Let webtrees apply the
+            // current viewer's watermark and serve the derivative, never the original.
+            $response = $image_factory->mediaFileThumbnailResponse($reference, 1600, 1000, 'contain', $image_factory->thumbnailNeedsWatermark($reference, $user));
+            if (!in_array($response->getHeaderLine('content-type'), self::IMAGE_MIME_TYPES, true) ||
+                $response->hasHeader('x-thumbnail-exception')) {
+                throw new HttpNotFoundException();
+            }
+
+            return $response->withHeader('cache-control', 'private, no-store')
+                ->withHeader('x-content-type-options', 'nosniff');
+        }
+
         $path = $this->resolveImagePath($tree, $file, $admin);
         $content = file_get_contents($path);
 
@@ -624,24 +675,133 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         $this->setTreePreference($tree, 'CAPTION_STYLE', array_key_exists($caption_style, $this->captionChoices()) ? $caption_style : self::DEFAULTS['CAPTION_STYLE']);
     }
 
-    /** @return array<int,array<string,string>> */
-    private function slides(Tree $tree): array
+    /**
+     * Media references are resolved for every viewer. Do not return captions,
+     * identifiers, paths or slide counts for inaccessible photos.
+     *
+     * @return array<int,array<string,string>>
+     */
+    private function slides(Tree $tree, bool $admin_list = false, ?UserInterface $user = null): array
     {
         if (!$this->configured($tree)) {
             return [];
         }
 
-        $slides = $this->registeredSlides($tree);
-        $slides = array_values(array_filter($slides, fn (array $slide): bool =>
-            $this->isImage($this->imageDirectory($tree) . $slide['file'], $slide['file'])
-        ));
+        $result = [];
+        foreach ($this->registeredSlides($tree) as $slide) {
+            if (($slide['source'] ?? '') === 'media') {
+                $media = $this->accessibleMedia($tree, $slide['xref'], $user);
+                $file = $media !== null ? ($this->eligibleMediaFiles($media, $user)[$slide['fact_id']] ?? null) : null;
+                if (!$file instanceof MediaFile) {
+                    if ($admin_list) {
+                        // Keep an unavailable reference manageable, but never preview
+                        // a different file or reveal it in the public block.
+                        $slide['image_url'] = '';
+                        $slide['source_label'] = I18N::translate('Unavailable media reference');
+                        $result[] = $slide;
+                    }
+                    continue;
+                }
+                if ($admin_list) {
+                    $slide['source_label'] = I18N::translate('Existing media: %s', $media->xref()) . ' — ' . basename($file->filename());
+                }
+            } elseif (!$this->isImage($this->imageDirectory($tree) . $slide['file'], $slide['file'])) {
+                continue;
+            }
 
-        foreach ($slides as &$slide) {
             $slide['image_url'] = $this->imageUrl($tree, $slide['file']);
+            $result[] = $slide;
         }
-        unset($slide);
 
-        return $slides;
+        return $result;
+    }
+
+    private function isMediaSlideId(string $id): bool
+    {
+        return preg_match('/^media-[a-f0-9]{32}$/D', $id) === 1;
+    }
+
+    private function accessibleMedia(Tree $tree, string $xref, ?UserInterface $user): ?Media
+    {
+        if (preg_match('/^' . Gedcom::REGEX_XREF . '$/D', $xref) !== 1) {
+            return null;
+        }
+
+        $media = Registry::mediaFactory()->make($xref, $tree);
+        $level = Auth::accessLevel($tree, $user);
+        if (!$media instanceof Media || $media->tree()->id() !== $tree->id() || $media->xref() !== $xref ||
+            $media->isPendingAddition() || $media->isPendingDeletion() || !$media->canShow($level)) {
+            return null;
+        }
+
+        return $media;
+    }
+
+    /** @return array<string,MediaFile> The FILE fact, not just the media-record ID, identifies the chosen image. */
+    private function eligibleMediaFiles(Media $media, ?UserInterface $user): array
+    {
+        $files = [];
+        $level = Auth::accessLevel($media->tree(), $user);
+        foreach ($media->facts(['FILE'], false, $level, true) as $fact) {
+            if ($fact->isPendingAddition() || $fact->isPendingDeletion()) {
+                continue;
+            }
+            $file = new MediaFile($fact->gedcom(), $media);
+            if ($file->isExternal() || !$file->isImage() || !in_array($file->mimeType(), self::IMAGE_MIME_TYPES, true) || !$file->fileExists()) {
+                continue;
+            }
+            $files[$file->factId()] = $file;
+        }
+        return $files;
+    }
+
+    private function addMediaSlide(Tree $tree, MediaFile $file): bool
+    {
+        // Call only after re-resolving the exact media FILE within this tree.
+        if ($file->media()->tree()->id() !== $tree->id()) {
+            return false;
+        }
+        $slides = $this->registeredSlides($tree);
+        foreach ($slides as $slide) {
+            if (($slide['source'] ?? '') === 'media' && $slide['xref'] === $file->media()->xref() && $slide['fact_id'] === $file->factId()) {
+                return false;
+            }
+        }
+        $next_sort = max([0, ...array_map(static fn (array $slide): int => (int) $slide['sort'], $slides)]) + 1;
+        $slides[] = [
+            'file' => 'media-' . bin2hex(random_bytes(16)),
+            'source' => 'media',
+            'xref' => $file->media()->xref(),
+            'fact_id' => $file->factId(),
+            'caption' => '',
+            'alt' => '',
+            'enabled' => '1',
+            'sort' => (string) $next_sort,
+            'focal' => 'center',
+        ];
+        $this->setTreePreference($tree, 'SLIDES_JSON', json_encode($slides, JSON_THROW_ON_ERROR));
+        $this->setTreePreference($tree, 'CONFIGURED', '1');
+
+        return true;
+    }
+
+    private function resolveMediaSlide(Tree $tree, string $id, UserInterface $user, bool $admin): MediaFile
+    {
+        if (!$this->configured($tree) || (!$admin && $this->treePreference($tree, 'ENABLED', '1') !== '1')) {
+            throw new HttpNotFoundException();
+        }
+        foreach ($this->registeredSlides($tree) as $slide) {
+            if ($slide['file'] !== $id || ($slide['source'] ?? '') !== 'media' || (!$admin && $slide['enabled'] !== '1')) {
+                continue;
+            }
+            $media = $this->accessibleMedia($tree, $slide['xref'], $user);
+            $file = $media !== null ? ($this->eligibleMediaFiles($media, $user)[$slide['fact_id']] ?? null) : null;
+            if ($file instanceof MediaFile) {
+                return $file;
+            }
+            break;
+        }
+        throw new HttpNotFoundException();
     }
 
     /** @return array<int,array<string,string>> */
@@ -651,12 +811,23 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         $known = [];
 
         foreach (is_array($saved) ? $saved : [] as $slide) {
-            if (!is_array($slide) || !isset($slide['file']) || !is_string($slide['file']) || !$this->isAllowedImageFilename($slide['file'])) {
+            if (!is_array($slide) || !isset($slide['file']) || !is_string($slide['file'])) {
                 continue;
             }
 
             $file = $slide['file'];
-            $known[$file] = [
+            $reference = [];
+            if (($slide['source'] ?? '') === 'media') {
+                if (!$this->isMediaSlideId($file) || !is_string($slide['xref'] ?? null) ||
+                    preg_match('/^' . Gedcom::REGEX_XREF . '$/D', $slide['xref']) !== 1 ||
+                    !is_string($slide['fact_id'] ?? null) || preg_match('/^[a-f0-9]{32}$/D', $slide['fact_id']) !== 1) {
+                    continue;
+                }
+                $reference = ['source' => 'media', 'xref' => $slide['xref'], 'fact_id' => $slide['fact_id']];
+            } elseif (isset($slide['source']) || !$this->isAllowedImageFilename($file)) {
+                continue;
+            }
+            $known[$file] = $reference + [
                 'file'    => $file,
                 'caption' => isset($slide['caption']) && is_string($slide['caption']) ? $slide['caption'] : '',
                 'alt'     => isset($slide['alt']) && is_string($slide['alt']) ? $slide['alt'] : '',
@@ -720,14 +891,13 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
             $enabled = $input === [] ? $slide['enabled'] : (isset($input['enabled']) && (string) $input['enabled'] === '1' ? '1' : '0');
             $focal   = isset($input['focal']) && is_string($input['focal']) && array_key_exists($input['focal'], $this->focalChoices()) ? $input['focal'] : $slide['focal'];
 
-            $slides[] = [
-                'file'    => $file,
+            $slides[] = array_replace($slide, [
                 'caption' => $caption,
                 'alt'     => $alt,
                 'enabled' => $enabled,
                 'sort'    => $sort,
                 'focal'   => $focal,
-            ];
+            ]);
         }
 
         $this->setTreePreference($tree, 'SLIDES_JSON', (string) json_encode($slides, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
@@ -797,7 +967,7 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
 
     private function deleteSlide(Tree $tree, string $file): void
     {
-        if (!$this->configured($tree) || !$this->isAllowedImageFilename($file)) {
+        if (!$this->configured($tree) || (!$this->isAllowedImageFilename($file) && !$this->isMediaSlideId($file))) {
             throw new HttpNotFoundException();
         }
 
@@ -811,6 +981,10 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         $slides = array_values(array_filter($slides, static fn (array $slide): bool => $slide['file'] !== $file));
         // Revoke access before removing the file. Unregistered files are never served.
         $this->setTreePreference($tree, 'SLIDES_JSON', json_encode($slides, JSON_THROW_ON_ERROR));
+        // Removing an existing media slide never deletes or modifies the underlying GEDCOM media or file.
+        if (($found[0]['source'] ?? '') === 'media') {
+            return;
+        }
         $path = $this->imageDirectory($tree) . $file;
         if (is_file($path) && !is_link($path)) {
             unlink($path);
