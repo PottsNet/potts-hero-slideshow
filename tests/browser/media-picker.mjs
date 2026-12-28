@@ -118,6 +118,17 @@ with sqlite3.connect(sys.argv[1]) as db:
     await visit(admin + '&tree_id=' + ids['hero-fixture-a']);
   }
   await requireText(page.locator('.potts-hero-version'), /1\.1\.0-beta\.6/);
+  const timing = page.locator('#potts-hero-transition-speed');
+  assert.equal(await timing.inputValue(),'1150');
+  assert.equal(await timing.evaluate(input=>input.validity.valid),true,'Default transition speed must pass native form validation');
+  await page.locator('#potts-hero-interval').fill('7250');
+  await timing.fill('1175');
+  await Promise.all([
+    page.waitForURL(url=>url.searchParams.get('saved')==='1',{timeout:15000}),
+    page.getByRole('button',{name:'Save settings',exact:true}).click(),
+  ]);
+  assert.equal(await page.locator('#potts-hero-interval').inputValue(),'7250');
+  assert.equal(await timing.inputValue(),'1175');
   await selectObject();
   const add = page.getByRole('button',{name:'Add existing image',exact:true});
   await add.click();
