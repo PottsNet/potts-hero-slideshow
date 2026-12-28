@@ -26,6 +26,10 @@ use Fisharebest\Webtrees\I18N;
  * @var bool $uploaded
  * @var bool $deleted
  * @var string $error
+ * @var Fisharebest\Webtrees\Tree $tree
+ * @var Fisharebest\Webtrees\Media|null $selected_media
+ * @var array<string,Fisharebest\Webtrees\MediaFile> $media_files
+ * @var bool $linked
  * @var string $version
  */
 
@@ -75,7 +79,7 @@ $toggle = static function (string $name, string $label, bool $checked, string $h
     <?php
 };
 
-$enabled_slides = array_values(array_filter($slides, static fn (array $slide): bool => $slide['enabled'] === '1'));
+$enabled_slides = array_values(array_filter($slides, static fn (array $slide): bool => $slide['enabled'] === '1' && $slide['image_url'] !== ''));
 ?>
 
 <style>
@@ -86,11 +90,14 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
     <?php if ($saved) : ?>
         <div class="alert alert-success potts-hero-notice" role="status"><?= e($t('The hero slideshow settings have been saved.')) ?></div>
     <?php endif ?>
+    <?php if ($linked) : ?>
+        <div class="alert alert-success potts-hero-notice" role="status"><?= e($t('Existing media image added to the slideshow. No file was copied.')) ?></div>
+    <?php endif ?>
     <?php if ($uploaded) : ?>
         <div class="alert alert-success potts-hero-notice" role="status"><?= e($t('The hero image has been uploaded.')) ?></div>
     <?php endif ?>
     <?php if ($deleted) : ?>
-        <div class="alert alert-info potts-hero-notice" role="status"><?= e($t('The hero image has been deleted.')) ?></div>
+        <div class="alert alert-info potts-hero-notice" role="status"><?= e($t('The slide has been removed.')) ?></div>
     <?php endif ?>
     <?php if ($error !== '') : ?>
         <div class="alert alert-warning potts-hero-notice" role="alert"><?= e($error) ?></div>
@@ -131,6 +138,31 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
                     </form>
                 </div>
             <?php endif ?>
+        </div>
+    </section>
+
+    <section class="potts-hero-section">
+        <header><h3><?= e($t('Add existing family tree media')) ?></h3></header>
+        <div class="potts-hero-card-body">
+            <p><?= e($t('Search for an existing image in the selected family tree. The slideshow uses a reference, not a copy, and follows webtrees media privacy and watermark settings. Save any other changes below before adding media.')) ?></p>
+            <form method="post" action="<?= e($action_url) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="tree_id" value="<?= e((string) $tree_id) ?>">
+                <label class="form-label" for="hero-media-xref"><?= e($t('Media object')) ?></label>
+                <?= view('components/select-media', ['tree' => $tree, 'media' => $selected_media, 'name' => 'hero_media_xref', 'id' => 'hero-media-xref', 'required' => true]) ?>
+                <?php if (count($media_files) > 1) : ?>
+                    <label class="form-label mt-2" for="hero-media-file"><?= e($t('Choose an image file')) ?></label>
+                    <select class="form-select" id="hero-media-file" name="hero_media_fact_id">
+                        <option value=""><?= e($t('Select the image to use')) ?></option>
+                        <?php foreach ($media_files as $fact_id => $media_file) : ?>
+                            <option value="<?= e($fact_id) ?>"><?= e(($media_file->title() !== '' ? $media_file->title() . ' — ' : '') . basename($media_file->filename())) ?></option>
+                        <?php endforeach ?>
+                    </select>
+                    <div class="form-text"><?= e($t('If you change the media object, leave the image file unselected and submit again.')) ?></div>
+                <?php endif ?>
+                <div class="form-text"><?= e($t('Only local supported images without pending changes are eligible. If a media object contains several images, choose the image file on the next screen.')) ?></div>
+                <button class="btn btn-outline-primary mt-3" type="submit" name="task" value="add_media"><?= e($t('Add existing image')) ?></button>
+            </form>
         </div>
     </section>
 
@@ -198,12 +230,12 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
                         <?php $select('layout', $t('Hero layout'), $layout_choices, $settings['LAYOUT'], $t('Editorial split places the photograph across the right side of the banner, crops it to fill and hides image titles for a cleaner presentation. Classic retains the existing framed layout.')); ?>
                         <div class="potts-hero-field">
                             <label class="form-label" for="potts-hero-interval"><?= e($t('Slide interval')) ?></label>
-                            <input class="form-control" id="potts-hero-interval" name="interval" type="number" min="3500" step="500" value="<?= e($settings['INTERVAL']) ?>">
+                            <input class="form-control" id="potts-hero-interval" name="interval" type="number" min="3500" step="1" value="<?= e($settings['INTERVAL']) ?>">
                             <div class="form-text"><?= e($t('Milliseconds. 7000 equals 7 seconds.')) ?></div>
                         </div>
                         <div class="potts-hero-field">
                             <label class="form-label" for="potts-hero-transition-speed"><?= e($t('Transition speed')) ?></label>
-                            <input class="form-control" id="potts-hero-transition-speed" name="transition_speed" type="number" min="300" max="5000" step="100" value="<?= e($settings['TRANSITION_SPEED'] ?? '1150') ?>">
+                            <input class="form-control" id="potts-hero-transition-speed" name="transition_speed" type="number" min="300" max="5000" step="1" value="<?= e($settings['TRANSITION_SPEED'] ?? '1150') ?>">
                             <div class="form-text"><?= e($t('Milliseconds. 300 is quick; 1500–2500 gives a slower fade.')) ?></div>
                         </div>
                         <?php $select('transition', $t('Transition effect'), $transition_choices, $settings['TRANSITION'], $t('Choose random to vary the effect each time the image changes.')); ?>
@@ -248,13 +280,17 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
             </header>
             <div class="potts-hero-slides" data-sortable="1">
                 <?php if ($slides === []) : ?>
-                    <p class="mb-0"><?= e($t('No hero images have been uploaded yet.')) ?></p>
+                    <p class="mb-0"><?= e($t('No hero slides have been added yet.')) ?></p>
                 <?php endif ?>
 
                 <?php foreach ($slides as $slide) : ?>
                     <div class="potts-hero-slide-row" draggable="true" data-slide-file="<?= e($slide['file']) ?>">
                         <div class="potts-hero-slide-preview">
-                            <img src="<?= e($slide['image_url']) ?>" alt="">
+                            <?php if ($slide['image_url'] !== '') : ?>
+                                <img src="<?= e($slide['image_url']) ?>" alt="">
+                            <?php else : ?>
+                                <span class="d-flex h-100 align-items-center justify-content-center p-2 text-center"><?= e($t('Image unavailable')) ?></span>
+                            <?php endif ?>
                         </div>
 
                         <div class="potts-hero-slide-fields">
@@ -275,8 +311,8 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
                                 </select>
                             </div>
                             <div>
-                                <label class="form-label"><?= e($t('Stored file')) ?></label>
-                                <span class="potts-hero-slide-filename"><?= e($slide['file']) ?></span>
+                                <label class="form-label"><?= e($t('Image source')) ?></label>
+                                <span class="potts-hero-slide-filename"><?= e($slide['source_label'] ?? $slide['file']) ?></span>
                             </div>
                             <input class="potts-hero-sort-input" id="slide-sort-<?= e($slide['file']) ?>" name="slides[<?= e($slide['file']) ?>][sort]" type="hidden" value="<?= e($slide['sort']) ?>">
                         </div>
@@ -294,7 +330,7 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
                             </label>
 
                             <div class="potts-hero-danger">
-                                <button class="btn btn-outline-danger btn-sm" type="submit" name="delete_slide" value="<?= e($slide['file']) ?>" onclick="return confirm('<?= e($t('Delete this hero image?')) ?>')"><?= e($t('Delete')) ?></button>
+                                <button class="btn btn-outline-danger btn-sm" type="submit" name="delete_slide" value="<?= e($slide['file']) ?>" onclick="return confirm('<?= e($t('Remove this slide? Uploaded hero files are deleted; existing family tree media is not deleted.')) ?>')"><?= e($t('Remove')) ?></button>
                             </div>
                         </div>
                     </div>

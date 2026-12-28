@@ -44,6 +44,14 @@ Each tree has its own text, layout, buttons, photos, slide order, captions and d
 
 Images now use tree-specific URLs and storage directories. Only images registered in the selected tree are served, subject to webtrees tree and module access permissions; disabled slides are available for administrator preview only. Retained legacy files are not served by the new image action.
 
+## Reusing existing webtrees media
+
+In the module settings, select the family tree and use **Add existing family tree media**. Search by the media object's title or XREF. If it has several eligible files, choose the specific image file on the next screen. New uploads and existing media references can be mixed and reordered using the same controls.
+
+Only supported local image files with no pending changes can be selected. The module stores a reference to the exact media FILE fact; it neither copies the photo nor edits the media record. Every page render and image request checks the current viewer's tree, media-record and FILE-fact permissions, and webtrees generates the thumbnail using its watermark rules. Captions and alt text for an unavailable or private media reference are hidden from visitors who cannot see the media. The administrator can remove unavailable references; deleting a reference never deletes the original media.
+
+If the FILE fact changes, or the image is removed or has pending edits, it may disappear from the slideshow until that exact file becomes available or the administrator selects it again. Do not use the separate upload option to bypass webtrees privacy settings.
+
 ## Theme compatibility
 
 Potts Hero Slideshow does not require Potts Modern Theme.

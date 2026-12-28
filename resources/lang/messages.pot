@@ -214,3 +214,67 @@ msgstr ""
 
 msgid "Save settings"
 msgstr ""
+
+msgid "Choose an accessible local image from this family tree. Pending changes, remote images and non-image files cannot be used."
+msgstr ""
+
+msgid "That image is no longer available. Please select it again."
+msgstr ""
+
+msgid "This image is already in the slideshow."
+msgstr ""
+
+msgid "Unavailable media reference"
+msgstr ""
+
+#, php-format
+msgid "Existing media: %s"
+msgstr ""
+
+msgid "Existing media image added to the slideshow. No file was copied."
+msgstr ""
+
+msgid "The slide has been removed."
+msgstr ""
+
+msgid "Add existing family tree media"
+msgstr ""
+
+msgid "Search for an existing image in the selected family tree. The slideshow uses a reference, not a copy, and follows webtrees media privacy and watermark settings. Save any other changes below before adding media."
+msgstr ""
+
+msgid "Media object"
+msgstr ""
+
+msgid "Choose an image file"
+msgstr ""
+
+msgid "Select the image to use"
+msgstr ""
+
+msgid "If you change the media object, leave the image file unselected and submit again."
+msgstr ""
+
+msgid "Only local supported images without pending changes are eligible. If a media object contains several images, choose the image file on the next screen."
+msgstr ""
+
+msgid "Add existing image"
+msgstr ""
+
+msgid "No hero slides have been added yet."
+msgstr ""
+
+msgid "Image unavailable"
+msgstr ""
+
+msgid "Image source"
+msgstr ""
+
+msgid "Remove this slide? Uploaded hero files are deleted; existing family tree media is not deleted."
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Upload photographs or select existing family tree media in the module settings."
+msgstr ""
