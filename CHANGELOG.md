@@ -2,6 +2,8 @@
 
 ## 1.1.0-beta.6 (test candidate)
 
+- Correct slide timing input increments so the default 1150 ms transition and valid existing integer values do not block saving or removing slides.
+
 - Add existing family-tree media by reference, including explicit selection for media records containing multiple images (#10).
 - Recheck tree, record and FILE-fact privacy, pending changes and file availability when rendering slides or serving images; use webtrees watermarked thumbnails with private, no-store responses.
 - Keep uploads compatible; remove references without deleting the original media.
