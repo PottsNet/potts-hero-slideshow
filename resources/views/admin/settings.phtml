@@ -230,12 +230,12 @@ $enabled_slides = array_values(array_filter($slides, static fn (array $slide): b
                         <?php $select('layout', $t('Hero layout'), $layout_choices, $settings['LAYOUT'], $t('Editorial split places the photograph across the right side of the banner, crops it to fill and hides image titles for a cleaner presentation. Classic retains the existing framed layout.')); ?>
                         <div class="potts-hero-field">
                             <label class="form-label" for="potts-hero-interval"><?= e($t('Slide interval')) ?></label>
-                            <input class="form-control" id="potts-hero-interval" name="interval" type="number" min="3500" step="500" value="<?= e($settings['INTERVAL']) ?>">
+                            <input class="form-control" id="potts-hero-interval" name="interval" type="number" min="3500" step="1" value="<?= e($settings['INTERVAL']) ?>">
                             <div class="form-text"><?= e($t('Milliseconds. 7000 equals 7 seconds.')) ?></div>
                         </div>
                         <div class="potts-hero-field">
                             <label class="form-label" for="potts-hero-transition-speed"><?= e($t('Transition speed')) ?></label>
-                            <input class="form-control" id="potts-hero-transition-speed" name="transition_speed" type="number" min="300" max="5000" step="100" value="<?= e($settings['TRANSITION_SPEED'] ?? '1150') ?>">
+                            <input class="form-control" id="potts-hero-transition-speed" name="transition_speed" type="number" min="300" max="5000" step="1" value="<?= e($settings['TRANSITION_SPEED'] ?? '1150') ?>">
                             <div class="form-text"><?= e($t('Milliseconds. 300 is quick; 1500–2500 gives a slower fade.')) ?></div>
                         </div>
                         <?php $select('transition', $t('Transition effect'), $transition_choices, $settings['TRANSITION'], $t('Choose random to vary the effect each time the image changes.')); ?>
