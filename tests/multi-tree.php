@@ -339,3 +339,51 @@ call($module, 'deleteSlide', $mediaTree, $publicId);
 check($mediaTree->mediaFilesystem()->fileExists('first.png') && count(call($module, 'registeredSlides', $mediaTree)) === 1, 'Removing reference touched original file or other reference');
 check(call($module, 'decodeSlides', json_encode([['file'=>'media-'.str_repeat('a',32),'source'=>'media','xref'=>'../forbidden','fact_id'=>'bad']], JSON_THROW_ON_ERROR)) === [], 'Malformed media reference cannot be registered');
 echo "Reference registration, exact FILE selection, per-viewer privacy, tree boundaries, pending/changed/deleted media, no-store, watermarks and removal checks passed.\n";
+
+// Exercise native (not substituted) Media, Individual and FILE Fact privacy.
+// The lookup factory provides only fixture objects; the core decides access.
+DB::connection()->statement('CREATE TABLE default_resn (gedcom_id INTEGER, xref TEXT, tag_type TEXT, resn TEXT)');
+DB::connection()->statement('CREATE TABLE link (l_file INTEGER, l_from TEXT, l_to TEXT, l_type TEXT)');
+Registry::container()->set(\Fisharebest\Webtrees\Services\UserService::class, new \Fisharebest\Webtrees\Services\UserService());
+$mediaTree->setPreference('HIDE_LIVE_PEOPLE', '1');
+DB::table('module_privacy')->where('gedcom_id', '=', 7104)->delete();
+Registry::cache(new CacheFactory());
+class NativeLinkedRecordFactory extends \Fisharebest\Webtrees\Factories\GedcomRecordFactory {
+    public array $records = [];
+    public function make(string $xref, Tree $tree, ?string $gedcom = null): ?\Fisharebest\Webtrees\GedcomRecord {
+        return $this->records[$tree->id()][$xref] ?? null;
+    }
+}
+$nativeRecordFactory = new NativeLinkedRecordFactory();
+Registry::gedcomRecordFactory($nativeRecordFactory);
+$native = new \Fisharebest\Webtrees\Media('MREAL', "0 @MREAL@ OBJE\n1 FILE first.png\n1 FILE second.png\n2 RESN PRIVACY", null, $mediaTree);
+$mediaFactory->records[7104]['MREAL'] = $native;
+$publicNative = md5('1 FILE first.png');
+$privateNative = md5("1 FILE second.png\n2 RESN PRIVACY");
+check($native->canShow(Auth::PRIV_PRIVATE), 'Native unlinked media record should be public');
+check(array_keys(call($module, 'eligibleMediaFiles', $native, $guest)) === [$publicNative], 'Native FILE RESN filtered for guest');
+check(count(call($module, 'eligibleMediaFiles', $native, $member)) === 2, 'Native FILE RESN member access retained');
+foreach ([$publicNative, $privateNative] as $id) {
+    check(str_contains($module->postAdminAction($add_request('MREAL', $id, $admin))->getHeaderLine('Location'), 'linked=1'), 'Native media FILE added successfully');
+}
+$nativeSlides = array_values(array_filter(call($module, 'registeredSlides', $mediaTree), fn($slide)=>$slide['xref']==='MREAL'));
+$nativePublicId = array_values(array_filter($nativeSlides, fn($slide)=>$slide['fact_id']===$publicNative))[0]['file'];
+$nativePrivateId = array_values(array_filter($nativeSlides, fn($slide)=>$slide['fact_id']===$privateNative))[0]['file'];
+check($module->getImageAction($request(7104, $nativePublicId, $guest))->getStatusCode() === 200, 'Native public FILE served');
+denied(fn()=>$module->getImageAction($request(7104, $nativePrivateId, $guest)), 'Native FILE RESN bypassed');
+check($module->getImageAction($request(7104, $nativePrivateId, $member))->getStatusCode() === 200, 'Native FILE permitted for member');
+
+// Native Media::canShowByType must independently apply privacy of linked people.
+$nativeRecordFactory->records[7104]['IPRIVATE'] = new \Fisharebest\Webtrees\Individual('IPRIVATE', "0 @IPRIVATE@ INDI\n1 RESN PRIVACY", null, $mediaTree);
+DB::table('link')->insert(['l_file'=>7104,'l_from'=>'IPRIVATE','l_to'=>'MREAL','l_type'=>'OBJE']);
+Registry::cache(new CacheFactory());
+check(!$native->canShow(Auth::PRIV_PRIVATE), 'Core links to private person must restrict media');
+check(count(array_filter(call($module, 'slides', $mediaTree, false, $guest), fn($slide)=>$slide['xref']==='MREAL')) === 0, 'Native linked-private media hidden on home page');
+denied(fn()=>$module->getImageAction($request(7104, $nativePublicId, $guest)), 'Native linked-person privacy bypassed');
+check($module->getImageAction($request(7104, $nativePublicId, $member))->getStatusCode() === 200, 'Native linked-person member access works');
+
+$mediaFactory->records[7104]['MREAL'] = new \Fisharebest\Webtrees\Media('MREAL', "0 @MREAL@ OBJE\n1 FILE first.png\n1 RESN CONFIDENTIAL", null, $mediaTree);
+Registry::cache(new CacheFactory());
+denied(fn()=>$module->getImageAction($request(7104, $nativePublicId, $member)), 'Native confidential media accessible to a member');
+check($module->getImageAction($request(7104, $nativePublicId, $admin))->getStatusCode() === 200, 'Native confidential media available to administrator');
+echo "Native webtrees record privacy, FILE restrictions and linked-person privacy verified.\n";
