@@ -32,6 +32,8 @@ jobs:
       prerelease: ${{ steps.build.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -82,16 +84,30 @@ jobs:
           cp -R resources dist/potts_hero_slideshow/
           printf '%s\n' "$version" > dist/potts_hero_slideshow/latest-version.txt
           archive="potts-hero-slideshow-$version.zip"
-          # Fixed timestamps and stripped extra fields make a rebuild byte-identical.
-          find dist/potts_hero_slideshow -exec touch -t 200001010000 {} +
-          (cd dist && TZ=UTC zip -Xqr "$archive" potts_hero_slideshow && sha256sum "$archive" > "$archive.sha256")
-          python3 - "$version" "$archive" <<'PY'
-          import sys, zipfile
-          version, archive = sys.argv[1:]
+          # Use the release-request commit's timestamp, not a constant shared by
+          # every version. ZIP stores timestamps at two-second precision; differing
+          # release timestamps prevent PHP OPcache from keeping old scripts on upgrade.
+          mapfile -t release_epochs < <(git log -2 --format=%ct -- .github/release-request.json)
+          release_epoch="${release_epochs[0]}"
+          [[ "$release_epoch" =~ ^[0-9]+$ ]]
+          if [[ "${#release_epochs[@]}" -gt 1 ]]; then
+            previous_epoch="${release_epochs[1]}"
+            [[ "$previous_epoch" =~ ^[0-9]+$ ]]
+            test "$((release_epoch / 2))" -gt "$((previous_epoch / 2))" || { echo "Release request timestamps must differ at ZIP precision"; exit 1; }
+          fi
+          release_epoch="$((release_epoch / 2 * 2))"
+          find dist/potts_hero_slideshow -exec touch -d "@$release_epoch" {} +
+          (cd dist && find potts_hero_slideshow -print | LC_ALL=C sort | TZ=UTC zip -Xq "$archive" -@ && sha256sum "$archive" > "$archive.sha256")
+          python3 - "$version" "$archive" "$release_epoch" <<'PY'
+          import datetime, sys, zipfile
+          version, archive, release_epoch = sys.argv[1:]
+          epoch = int(release_epoch)
+          expected_timestamp = datetime.datetime.fromtimestamp(epoch - epoch % 2, datetime.timezone.utc).timetuple()[:6]
           root = 'potts_hero_slideshow/'
           expected = {root + name for name in ["CHANGELOG.md","LICENSE","composer.json","PottsHeroSlideshow.php","README.md","RELEASE_NOTES.md","RELEASING.md","latest-version.txt","metadata.json","module.php","resources/css/hero.css","resources/js/hero.js","resources/lang/messages.pot","resources/lang/nl.mo","resources/lang/nl.po","resources/views/admin/settings.phtml","resources/views/block/hero.phtml"]}
           with zipfile.ZipFile('dist/' + archive) as z:
               assert z.testzip() is None
+              assert all(entry.date_time == expected_timestamp for entry in z.infolist()), 'ZIP entries must use the release-request timestamp'
               assert {n for n in z.namelist() if not n.endswith('/')} == expected
               assert z.read(root + 'latest-version.txt').decode().strip() == version
               assert z.read(root + 'module.php') == open('module.php', 'rb').read()
