@@ -64,9 +64,9 @@ async function requireText(locator, expected) {
 }
 async function selectObject() {
   const selector = page.locator('#hero-media-xref');
-  const widget = page.locator('.ts-wrapper').filter({has: selector});
-  // Core Tom Select wraps the native select or inserts a sibling wrapper.
-  const input = page.locator('#hero-media-xref-ts-control');
+  // webtrees uses Tom Select's dropdown_input plugin for remote lookups.
+  await page.locator('#hero-media-xref-ts-control').click();
+  const input = page.locator('.ts-dropdown:visible input:visible');
   await input.waitFor({state:'visible',timeout:15000});
   await input.fill('M1');
   const option = page.locator('.ts-dropdown .option[data-value="M1"]');
