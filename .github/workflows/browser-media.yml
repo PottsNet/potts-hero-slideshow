@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --no-save --ignore-scripts playwright@1.55.0
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.57.0
           npx playwright install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/hero-browser"
           curl --fail --show-error --silent --location --retry 3 https://github.com/fisharebest/webtrees/releases/download/2.2.8/webtrees-2.2.8.zip -o "$RUNNER_TEMP/hero-browser/webtrees.zip"
