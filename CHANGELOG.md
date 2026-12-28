@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.5
+
+- Fix the 255-character storage limit for per-tree slide metadata and long text on webtrees 2.2.
+- Preserve beta.4 settings and retain tree-owned isolation using a short storage key linked to module-owned long text.
+- Include the webtrees compatibility manifest in the installation ZIP.
+
 ## 1.1.0-beta.4
 
 - Added independent hero settings, slides and uploads for each family tree (#2).

@@ -48,9 +48,9 @@ class FixtureAdmin extends GuestUser {
 $db = new DB();
 $db->addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
 $db->setAsGlobal();
-DB::connection()->statement('CREATE TABLE module_setting (module_name TEXT, setting_name TEXT, setting_value TEXT, PRIMARY KEY(module_name, setting_name))');
+DB::connection()->statement('CREATE TABLE module_setting (module_name TEXT, setting_name TEXT CHECK(length(setting_name) <= 32), setting_value TEXT, PRIMARY KEY(module_name, setting_name))');
 DB::connection()->statement('CREATE TABLE module_privacy (gedcom_id INTEGER, interface TEXT, module_name TEXT, access_level INTEGER)');
-DB::connection()->statement('CREATE TABLE gedcom_setting (gedcom_id INTEGER, setting_name TEXT, setting_value TEXT, PRIMARY KEY(gedcom_id, setting_name))');
+DB::connection()->statement('CREATE TABLE gedcom_setting (gedcom_id INTEGER, setting_name TEXT CHECK(length(setting_name) <= 32), setting_value TEXT CHECK(length(setting_value) <= 255), PRIMARY KEY(gedcom_id, setting_name))');
 DB::connection()->statement('CREATE TABLE user_gedcom_setting (user_id INTEGER, gedcom_id INTEGER, setting_name TEXT, setting_value TEXT)');
 DB::connection()->statement('CREATE TABLE log (log_type TEXT, log_message TEXT, ip_address TEXT, user_id INTEGER, gedcom_id INTEGER)');
 Registry::cache(new CacheFactory());
@@ -75,10 +75,19 @@ file_put_contents($root . 'legacy.png', $png);
 file_put_contents($root . 'loose.png', $png);
 $module->setPreference('TITLE', 'Legacy family title');
 $module->setPreference('LAYOUT', 'editorial');
-$module->setPreference('SLIDES_JSON', json_encode([
+$legacySlides = [
     ['file'=>'legacy.png','caption'=>'Private caption','enabled'=>'0','sort'=>'2','focal'=>'left'],
     ['file'=>'missing.png','caption'=>'Missing image','enabled'=>'1','sort'=>'1'],
-], JSON_THROW_ON_ERROR));
+];
+for ($i = 1; $i <= 14; ++$i) {
+    $file = 'extra-' . $i . '.png';
+    file_put_contents($root . $file, $png);
+    $legacySlides[] = ['file'=>$file, 'caption'=>str_repeat('Long caption ', 10), 'enabled'=>'1', 'sort'=>(string)($i + 2)];
+}
+$legacyJson = json_encode($legacySlides, JSON_THROW_ON_ERROR);
+check(strlen($legacyJson) > 255, 'Legacy fixture must exceed the real webtrees tree-setting field capacity');
+$module->setPreference('SUBTITLE', str_repeat('Long subtitle ', 30));
+$module->setPreference('SLIDES_JSON', $legacyJson);
 
 check(call($module, 'settings', $alpha)['TITLE'] === 'Welcome to Alpha', 'New tree must not receive global title');
 check(call($module, 'slides', $alpha) === [], 'Visitor must not auto-migrate or discover legacy photos');
@@ -96,13 +105,27 @@ file_put_contents($root . 'missing.png', $png);
 call($module, 'migrateLegacy', $alpha);
 check(call($module, 'settings', $alpha)['TITLE'] === 'Legacy family title', 'Migration preserves title');
 check(call($module, 'settings', $alpha)['LAYOUT'] === 'editorial', 'Migration preserves beta.3 layout');
-check(count(call($module, 'slides', $alpha)) === 3, 'Migration preserves registered and loose images');
+check(count(call($module, 'slides', $alpha)) === 17, 'Migration preserves registered and loose images with real 255-character tree column limit');
+check(call($module, 'settings', $alpha)['SUBTITLE'] === str_repeat('Long subtitle ', 30), 'Migration preserves long text');
+$token = $alpha->getPreference('POTTS_HERO_STORAGE_KEY', '');
+check(preg_match('/^[a-f0-9]{24}$/D', $token) === 1, 'Native tree owns a short random storage key');
+check(strlen($module->getPreference('TREE_' . $token)) > 255, 'Long settings stored in module_setting');
 check($module->getPreference('LEGACY_ADOPTED_TREE_ID') === (string)$alpha->id(), 'Migration marks exact tree');
 check(call($module, 'settings', $newTree(7101, 'Alpha'))['TITLE'] === 'Legacy family title', 'Native tree settings persist across new Tree objects');
 check(DB::table('gedcom_setting')->where('gedcom_id', '=', 7101)->where('setting_name', '=', 'POTTS_HERO_CONFIGURED')->value('setting_value') === '1', 'Native tree migration marker persisted');
 check(is_file($root . 'legacy.png'), 'Original photo retained');
 check(call($module, 'slides', $beta) === [], 'Other tree must not inherit photos');
 check(call($module, 'settings', $beta)['TITLE'] === 'Welcome to Beta', 'Other tree retains its own title');
+
+// A tree configured successfully by beta.4 remains readable and is promoted on its next save.
+$gamma->setPreference('POTTS_HERO_CONFIGURED', '1');
+$gamma->setPreference('POTTS_HERO_TITLE', 'Existing beta.4 title');
+$gamma->setPreference('POTTS_HERO_SLIDES_JSON', '[{"file":"old.png","enabled":"0"}]');
+check(call($module, 'settings', $gamma)['TITLE'] === 'Existing beta.4 title', 'beta.4 settings remain readable');
+call($module, 'setTreePreference', $gamma, 'TITLE', str_repeat('New title ', 40));
+check(call($module, 'treePreference', $gamma, 'SLIDES_JSON', '[]') === '[{"file":"old.png","enabled":"0"}]', 'Promotion preserves native beta.4 slide list');
+check(call($module, 'settings', $gamma)['TITLE'] === str_repeat('New title ', 40), 'Promoted settings accept long text');
+check($gamma->getPreference('POTTS_HERO_STORAGE_KEY', '') !== $token, 'Trees use independent storage keys');
 try {
     call($module, 'migrateLegacy', $beta);
     throw new LogicException('Legacy migration could be repeated for another tree');

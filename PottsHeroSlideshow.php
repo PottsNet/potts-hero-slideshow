@@ -82,7 +82,7 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
     use ModuleConfigTrait;
     use ModuleBlockTrait;
 
-    private const CUSTOM_VERSION = '1.1.0-beta.4';
+    private const CUSTOM_VERSION = '1.1.0-beta.5';
     private const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/PottsNet/potts-hero-slideshow/main/latest-version.txt';
 
     /** @var array<string,string> */
@@ -419,14 +419,81 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
         return $this->treePreference($tree, 'CONFIGURED', '0') === '1';
     }
 
+    /** @var array<string,array<string,string>> Per-request cache of module-owned long-text settings. */
+    private array $treeSettingsCache = [];
+
     private function treePreference(Tree $tree, string $key, string $default): string
     {
-        return $tree->getPreference('POTTS_HERO_' . $key, $default);
+        $token = $tree->getPreference('POTTS_HERO_STORAGE_KEY', '');
+        if ($key === 'CONFIGURED' || $token === '') {
+            // Read beta.4's native preferences until the next successful save.
+            return $tree->getPreference('POTTS_HERO_' . $key, $default);
+        }
+
+        try {
+            return $this->storedTreeSettings($token)[$key] ?? $default;
+        } catch (RuntimeException|\JsonException) {
+            // A corrupt or missing settings payload must never expose old images.
+            return $default;
+        }
+    }
+
+    /** @return array<string,string> */
+    private function storedTreeSettings(string $token): array
+    {
+        if (preg_match('/^[a-f0-9]{24}$/D', $token) !== 1) {
+            throw new RuntimeException('Invalid slideshow storage key');
+        }
+        if (!array_key_exists($token, $this->treeSettingsCache)) {
+            $settings = json_decode($this->getPreference('TREE_' . $token, ''), true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($settings)) {
+                throw new RuntimeException('Invalid slideshow settings');
+            }
+            foreach ($settings as $key => $value) {
+                if (!array_key_exists($key, self::DEFAULTS) || !is_string($value)) {
+                    throw new RuntimeException('Invalid slideshow setting');
+                }
+            }
+            $this->treeSettingsCache[$token] = $settings;
+        }
+
+        return $this->treeSettingsCache[$token];
     }
 
     private function setTreePreference(Tree $tree, string $key, string $value): void
     {
-        $tree->setPreference('POTTS_HERO_' . $key, $value);
+        if ($key === 'CONFIGURED') {
+            $tree->setPreference('POTTS_HERO_CONFIGURED', $value);
+            return;
+        }
+
+        // webtrees 2.2 gedcom_setting.setting_value is VARCHAR(255), so a slideshow
+        // JSON list (or a long caption/URL) must use module_setting's LONGTEXT.
+        // A random native tree-owned key prevents a deleted/recreated tree from
+        // inheriting stale module data merely because its numeric ID was reused.
+        $token = $tree->getPreference('POTTS_HERO_STORAGE_KEY', '');
+        $new_storage = $token === '';
+        if ($new_storage) {
+            $settings = [];
+            foreach (self::DEFAULTS as $setting => $default) {
+                $previous = $tree->getPreference('POTTS_HERO_' . $setting, "\0");
+                if ($previous !== "\0") {
+                    $settings[$setting] = $previous;
+                }
+            }
+            do {
+                $token = bin2hex(random_bytes(12));
+            } while ($this->getPreference('TREE_' . $token, '') !== '');
+        } else {
+            $settings = $this->storedTreeSettings($token);
+        }
+
+        $settings[$key] = $value;
+        $this->setPreference('TREE_' . $token, json_encode($settings, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        if ($new_storage) {
+            $tree->setPreference('POTTS_HERO_STORAGE_KEY', $token);
+        }
+        $this->treeSettingsCache[$token] = $settings;
     }
 
     /** @return array<string,string> */

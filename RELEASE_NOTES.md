@@ -1,11 +1,9 @@
-# Potts Hero Slideshow 1.1.0-beta.4
+# Potts Hero Slideshow 1.1.0-beta.5
 
-Beta release for webtrees 2.2, addressing the multi-tree request in #2. Each tree can now have its own hero layout, heading, links, images, captions, ordering and display settings. The tree selector in module administration scopes all edits.
+Fixes a migration and settings-save defect discovered on a webtrees 2.2.8 installation with 17 slides. The real webtrees tree-settings value column only holds 255 characters; the slideshow JSON and longer text could exceed that limit. The module now stores larger settings in its own long-text preferences using a random tree-owned storage key, rather than changing the webtrees database schema. Existing beta.4 tree settings remain readable and are preserved on the next save.
 
-**Important upgrade step:** Back up the database and webtrees data directory before installation. Existing site-wide settings and images are not displayed automatically after this upgrade. In the module settings, select the family tree that owns the original slideshow, confirm that selection and choose **Copy existing slideshow to this tree** before saving new settings. Original images and preferences are retained, and other trees start with generic text and no images. If a required original image is missing or has an invalid type, the migration refuses to complete rather than publish partial data. The old version can still read the retained global settings.
+The migration retains the original global settings and images and keeps the existing per-tree privacy checks. A failed beta.4 migration can be retried after installing beta.5. Back up the database and module data first and explicitly select and confirm the tree that owns the original slideshow.
 
-Tree-specific image URLs enforce webtrees access permissions, slide registration and visibility. Disabled slides may be previewed by administrators but cannot be requested by visitors. Shared caching is prevented.
+The installation ZIP now includes composer.json declaring webtrees 2.2 compatibility. The regression suite models the real 255-character storage constraint and exercises a 17-image migration, long text, beta.4 upgrade and tree isolation.
 
-PHP, layout, tree settings, migration, file isolation and direct-image permission regressions run against official webtrees 2.2.7 and 2.2.8. These are automated tests, not a verification of a live production installation.
-
-Please test this beta on a backed-up installation and report any problems in #2. The stable release and stable updater feed remain unchanged.
+This is an opt-in prerelease. The stable update feed is unchanged.
