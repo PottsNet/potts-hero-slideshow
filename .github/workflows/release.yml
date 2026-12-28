@@ -35,6 +35,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+          extensions: pdo_sqlite, fileinfo, intl, mbstring
           coverage: none
       - name: PHP and regression checks
         shell: bash
@@ -49,6 +50,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/webtrees.zip" -d "$RUNNER_TEMP/webtrees-release"
           php -r 'require getenv("RUNNER_TEMP") . "/webtrees-release/webtrees/vendor/autoload.php"; $module = require "module.php"; if (!$module instanceof \Fisharebest\Webtrees\Module\ModuleCustomInterface || !$module instanceof \Fisharebest\Webtrees\Module\ModuleBlockInterface) { throw new \RuntimeException("Module failed to load"); } $expected = json_decode(file_get_contents(".github/release-request.json"), true, 512, JSON_THROW_ON_ERROR)["version"]; if ($module->customModuleVersion() !== $expected) { throw new \RuntimeException("Version mismatch"); } echo "webtrees 2.2.7 loaded module " . $expected . PHP_EOL;'
           php tests/release-regression.php
+          php tests/multi-tree.php
           node --check resources/js/hero.js
       - name: Build and validate installation ZIP
         id: build
@@ -67,7 +69,7 @@ jobs:
           php -r 'if (is_file("latest-version.txt") && version_compare($argv[1], trim(file_get_contents("latest-version.txt")), "<")) { throw new RuntimeException("Refusing version downgrade"); }' "$version"
           grep -F "$version" RELEASE_NOTES.md
           mkdir -p dist/potts_hero_slideshow
-          cp module.php PottsHeroSlideshow.php README.md CHANGELOG.md RELEASE_NOTES.md LICENSE metadata.json RELEASING.md dist/potts_hero_slideshow/
+          cp module.php PottsHeroSlideshow.php README.md CHANGELOG.md RELEASE_NOTES.md LICENSE metadata.json RELEASING.md composer.json dist/potts_hero_slideshow/
           cp -R resources dist/potts_hero_slideshow/
           printf '%s\n' "$version" > dist/potts_hero_slideshow/latest-version.txt
           archive="potts-hero-slideshow-$version.zip"
@@ -78,7 +80,7 @@ jobs:
           import sys, zipfile
           version, archive = sys.argv[1:]
           root = 'potts_hero_slideshow/'
-          expected = {root + name for name in ["CHANGELOG.md","LICENSE","PottsHeroSlideshow.php","README.md","RELEASE_NOTES.md","RELEASING.md","latest-version.txt","metadata.json","module.php","resources/css/hero.css","resources/js/hero.js","resources/lang/messages.pot","resources/lang/nl.mo","resources/lang/nl.po","resources/views/admin/settings.phtml","resources/views/block/hero.phtml"]}
+          expected = {root + name for name in ["CHANGELOG.md","LICENSE","composer.json","PottsHeroSlideshow.php","README.md","RELEASE_NOTES.md","RELEASING.md","latest-version.txt","metadata.json","module.php","resources/css/hero.css","resources/js/hero.js","resources/lang/messages.pot","resources/lang/nl.mo","resources/lang/nl.po","resources/views/admin/settings.phtml","resources/views/block/hero.phtml"]}
           with zipfile.ZipFile('dist/' + archive) as z:
               assert z.testzip() is None
               assert {n for n in z.namelist() if not n.endswith('/')} == expected
