@@ -6,3 +6,5 @@
 - Removing a reference never removes the original media record or file.
 
 This is a beta candidate for webtrees 2.2.x. Test with a backup and a non-production tree first.
+
+The timing controls now accept all valid integer milliseconds, including the existing 1150 ms default, so native form validation cannot block otherwise valid saves or removals.
