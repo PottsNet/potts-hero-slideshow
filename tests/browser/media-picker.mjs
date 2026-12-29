@@ -117,7 +117,8 @@ with sqlite3.connect(sys.argv[1]) as db:
     await page.locator('form').filter({has:page.locator('input[name=password]')}).locator('button[type=submit]').first().click();
     await visit(admin + '&tree_id=' + ids['hero-fixture-a']);
   }
-  await requireText(page.locator('.potts-hero-version'), /1\.1\.0-beta\.6/);
+  const expectedVersion = JSON.parse(fs.readFileSync(new URL('../../metadata.json', import.meta.url), 'utf8')).version;
+  assert.equal((await page.locator('.potts-hero-version').innerText()).trim(), 'v' + expectedVersion, 'Displayed version must match the release metadata');
   const timing = page.locator('#potts-hero-transition-speed');
   assert.equal(await timing.inputValue(),'1150');
   assert.equal(await timing.evaluate(input=>input.validity.valid),true,'Default transition speed must pass native form validation');
