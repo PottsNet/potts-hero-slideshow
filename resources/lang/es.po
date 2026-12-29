@@ -1,0 +1,278 @@
+# Community translations contributed by Bernat Josep Banyuls i Sala.
+msgid ""
+msgstr "Project-Id-Version: potts-hero-slideshow\nLanguage: es\nLast-Translator: Bernat Josep Banyuls i Sala\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Potts Hero Slideshow"
+msgstr "Potts Hero Slideshow"
+
+msgid "A standalone, theme-aware homepage hero banner with a family photo slideshow."
+msgstr "Un banner principal independiente para la página de inicio, adaptado al tema, con una presentación de fotografías familiares."
+
+msgid "The hero slideshow settings have been saved."
+msgstr "Se ha guardado la configuración de la presentación principal."
+
+msgid "The hero image has been uploaded."
+msgstr "Se ha subido la imagen principal."
+
+msgid "The hero image has been deleted."
+msgstr "Se ha eliminado la imagen principal."
+
+msgid "Manage the full-width homepage hero banner, rotating images, captions, buttons and display timing."
+msgstr "Gestiona el banner principal de ancho completo de la página de inicio, las imágenes rotativas, los pies de foto, los botones y los tiempos de visualización."
+
+msgid "%s slide"
+msgid_plural "%s slides"
+msgstr[0] "%s diapositiva"
+msgstr[1] "%s diapositivas"
+
+msgid "%s enabled"
+msgid_plural "%s enabled"
+msgstr[0] "%s activada"
+msgstr[1] "%s activadas"
+
+msgid "Hero preview"
+msgstr "Vista previa del banner principal"
+
+msgid "Live preview"
+msgstr "Vista previa en directo"
+
+msgid "This preview uses the current saved settings. Save to refresh after making changes."
+msgstr "Esta vista previa utiliza la configuración guardada actualmente. Guarda los cambios para actualizarla."
+
+msgid "1. Hero text"
+msgstr "1. Texto del banner principal"
+
+msgid "Heading and introduction"
+msgstr "Encabezado e introducción"
+
+msgid "Show hero banner"
+msgstr "Mostrar el banner principal"
+
+msgid "Turn the homepage hero on or off."
+msgstr "Activa o desactiva el banner principal de la página de inicio."
+
+msgid "Small heading"
+msgstr "Encabezado pequeño"
+
+msgid "Main heading"
+msgstr "Encabezado principal"
+
+msgid "Subtitle"
+msgstr "Subtítulo"
+
+msgid "2. Buttons"
+msgstr "2. Botones"
+
+msgid "Calls to action"
+msgstr "Llamadas a la acción"
+
+msgid "Show first button"
+msgstr "Mostrar el primer botón"
+
+msgid "Show second button"
+msgstr "Mostrar el segundo botón"
+
+msgid "First button text"
+msgstr "Texto del primer botón"
+
+msgid "First button URL"
+msgstr "URL del primer botón"
+
+msgid "Second button text"
+msgstr "Texto del segundo botón"
+
+msgid "Second button URL"
+msgstr "URL del segundo botón"
+
+msgid "3. Display"
+msgstr "3. Visualización"
+
+msgid "Style and behaviour"
+msgstr "Estilo y comportamiento"
+
+msgid "Show image selector dots"
+msgstr "Mostrar los puntos de selección de imágenes"
+
+msgid "Randomise image order"
+msgstr "Ordenar las imágenes aleatoriamente"
+
+msgid "Shuffle the enabled hero images into a fresh order each time the homepage is loaded."
+msgstr "Cambia aleatoriamente el orden de las imágenes principales activadas cada vez que se carga la página de inicio."
+
+msgid "Slide interval"
+msgstr "Intervalo entre diapositivas"
+
+msgid "Milliseconds. 7000 equals 7 seconds."
+msgstr "Milisegundos. 7000 equivale a 7 segundos."
+
+msgid "Transition speed"
+msgstr "Velocidad de transición"
+
+msgid "Milliseconds. 300 is quick; 1500–2500 gives a slower fade."
+msgstr "Milisegundos. 300 es rápido; 1500–2500 produce un fundido más lento."
+
+msgid "Transition effect"
+msgstr "Efecto de transición"
+
+msgid "Choose random to vary the effect each time the image changes."
+msgstr "Elige la opción aleatoria para variar el efecto cada vez que cambia la imagen."
+
+msgid "Image fit"
+msgstr "Ajuste de la imagen"
+
+msgid "Frame style"
+msgstr "Estilo del marco"
+
+msgid "Hero palette"
+msgstr "Paleta del banner principal"
+
+msgid "Automatic uses theme variables where available, with safe fallbacks for other webtrees themes."
+msgstr "La opción automática utiliza las variables del tema cuando están disponibles, con alternativas compatibles para otros temas de webtrees."
+
+msgid "Photo style"
+msgstr "Estilo de la fotografía"
+
+msgid "Image title display"
+msgstr "Visualización del título de la imagen"
+
+msgid "Choose how slide captions appear on the hero image."
+msgstr "Elige cómo aparecen los pies de foto de las diapositivas sobre la imagen principal."
+
+msgid "Overlay title strip height position"
+msgstr "Posición vertical de la franja del título superpuesto"
+
+msgid "Only affects overlay captions. Increase the value to raise the title strip above the bottom of the image."
+msgstr "Solo afecta a los pies de foto superpuestos. Aumenta el valor para elevar la franja del título respecto a la parte inferior de la imagen."
+
+msgid "4. Upload images"
+msgstr "4. Subir imágenes"
+
+msgid "Add family photographs"
+msgstr "Añadir fotografías familiares"
+
+msgid "Choose family photographs"
+msgstr "Elegir fotografías familiares"
+
+msgid "You can upload JPG, PNG, WEBP or GIF images. The files are stored in the webtrees data folder so module updates do not overwrite them."
+msgstr "Puedes subir imágenes JPG, PNG, WEBP o GIF. Los archivos se guardan en la carpeta de datos de webtrees para que las actualizaciones del módulo no los sobrescriban."
+
+msgid "5. Slides"
+msgstr "5. Diapositivas"
+
+msgid "Drag slides by the handle, or use the up/down buttons. Add captions and alt text for better accessibility."
+msgstr "Arrastra las diapositivas por el controlador o utiliza los botones de subir y bajar. Añade pies de foto y texto alternativo para mejorar la accesibilidad."
+
+msgid "No hero images have been uploaded yet."
+msgstr "Todavía no se ha subido ninguna imagen principal."
+
+msgid "Caption"
+msgstr "Pie de foto"
+
+msgid "Alt text"
+msgstr "Texto alternativo"
+
+msgid "Focal point"
+msgstr "Punto focal"
+
+msgid "Stored file"
+msgstr "Archivo almacenado"
+
+msgid "Slide order controls"
+msgstr "Controles de orden de las diapositivas"
+
+msgid "Drag to reorder"
+msgstr "Arrastrar para reordenar"
+
+msgid "Move up"
+msgstr "Subir"
+
+msgid "Move down"
+msgstr "Bajar"
+
+msgid "Enabled"
+msgstr "Activada"
+
+msgid "Delete this hero image?"
+msgstr "¿Eliminar esta imagen principal?"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Save changes when you are happy with the hero."
+msgstr "Guarda los cambios cuando estés satisfecho con el banner principal."
+
+msgid "The preview updates after saving. Potts Modern Theme can enhance the block by placing it above the homepage columns."
+msgstr "La vista previa se actualiza después de guardar. Potts Modern Theme puede mejorar el bloque colocándolo encima de las columnas de la página de inicio."
+
+msgid "Restore the default hero settings? This will not delete uploaded images."
+msgstr "¿Restaurar la configuración predeterminada del banner principal? Esto no eliminará las imágenes subidas."
+
+msgid "Restore defaults"
+msgstr "Restaurar valores predeterminados"
+
+msgid "Save settings"
+msgstr "Guardar configuración"
+
+msgid "Choose an accessible local image from this family tree. Pending changes, remote images and non-image files cannot be used."
+msgstr "Elige una imagen local accesible de este árbol genealógico. No se pueden utilizar imágenes con cambios pendientes, imágenes remotas ni archivos que no sean imágenes."
+
+msgid "That image is no longer available. Please select it again."
+msgstr "Esta imagen ya no está disponible. Selecciónala de nuevo."
+
+msgid "This image is already in the slideshow."
+msgstr "Esta imagen ya forma parte de la presentación."
+
+msgid "Unavailable media reference"
+msgstr "Referencia multimedia no disponible"
+
+msgid "Existing media: %s"
+msgstr "Elemento multimedia existente: %s"
+
+msgid "Existing media image added to the slideshow. No file was copied."
+msgstr "Se ha añadido una imagen multimedia existente a la presentación. No se ha copiado ningún archivo."
+
+msgid "The slide has been removed."
+msgstr "Se ha quitado la diapositiva."
+
+msgid "Add existing family tree media"
+msgstr "Añadir elementos multimedia existentes del árbol genealógico"
+
+msgid "Search for an existing image in the selected family tree. The slideshow uses a reference, not a copy, and follows webtrees media privacy and watermark settings. Save any other changes below before adding media."
+msgstr "Busca una imagen existente en el árbol genealógico seleccionado. La presentación utiliza una referencia, no una copia, y respeta la configuración de privacidad y marcas de agua de los elementos multimedia de webtrees. Guarda cualquier otro cambio de más abajo antes de añadir elementos multimedia."
+
+msgid "Media object"
+msgstr "Objeto multimedia"
+
+msgid "Choose an image file"
+msgstr "Elegir un archivo de imagen"
+
+msgid "Select the image to use"
+msgstr "Seleccionar la imagen que se va a utilizar"
+
+msgid "If you change the media object, leave the image file unselected and submit again."
+msgstr "Si cambias el objeto multimedia, deja el archivo de imagen sin seleccionar y vuelve a enviar el formulario."
+
+msgid "Only local supported images without pending changes are eligible. If a media object contains several images, choose the image file on the next screen."
+msgstr "Solo se pueden utilizar imágenes locales de formatos compatibles y sin cambios pendientes. Si un objeto multimedia contiene varias imágenes, elige el archivo de imagen en la siguiente pantalla."
+
+msgid "Add existing image"
+msgstr "Añadir imagen existente"
+
+msgid "No hero slides have been added yet."
+msgstr "Todavía no se ha añadido ninguna diapositiva principal."
+
+msgid "Image unavailable"
+msgstr "Imagen no disponible"
+
+msgid "Image source"
+msgstr "Origen de la imagen"
+
+msgid "Remove this slide? Uploaded hero files are deleted; existing family tree media is not deleted."
+msgstr "¿Quitar esta diapositiva? Se eliminarán los archivos de imágenes principales subidos; no se eliminarán los elementos multimedia existentes del árbol genealógico."
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Upload photographs or select existing family tree media in the module settings."
+msgstr "Sube fotografías o selecciona elementos multimedia existentes del árbol genealógico en la configuración del módulo."
+

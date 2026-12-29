@@ -86,7 +86,7 @@ final class PottsHeroSlideshow extends AbstractModule implements ModuleCustomInt
     use ModuleConfigTrait;
     use ModuleBlockTrait;
 
-    private const CUSTOM_VERSION = '1.1.0-beta.6';
+    private const CUSTOM_VERSION = '1.1.0-beta.7';
     private const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/PottsNet/potts-hero-slideshow/main/latest-version.txt';
 
     /** @var array<string,string> */

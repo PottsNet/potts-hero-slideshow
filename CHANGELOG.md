@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-beta.7 - 2026-12-30
+
+- Add Spanish and Catalan translations, retaining English fallback for newer strings.
+- Thanks to Bernat Josep Banyuls i Sala for the community translation contribution.
+
 ## 1.1.0-beta.6 (test candidate)
 
 - Correct slide timing input increments so the default 1150 ms transition and valid existing integer values do not block saving or removing slides.

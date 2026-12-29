@@ -104,7 +104,7 @@ jobs:
           epoch = int(release_epoch)
           expected_timestamp = datetime.datetime.fromtimestamp(epoch - epoch % 2, datetime.timezone.utc).timetuple()[:6]
           root = 'potts_hero_slideshow/'
-          expected = {root + name for name in ["CHANGELOG.md","LICENSE","composer.json","PottsHeroSlideshow.php","README.md","RELEASE_NOTES.md","RELEASING.md","latest-version.txt","metadata.json","module.php","resources/css/hero.css","resources/js/hero.js","resources/lang/messages.pot","resources/lang/nl.mo","resources/lang/nl.po","resources/views/admin/settings.phtml","resources/views/block/hero.phtml"]}
+          expected = {root + name for name in ["CHANGELOG.md","LICENSE","composer.json","PottsHeroSlideshow.php","README.md","RELEASE_NOTES.md","RELEASING.md","latest-version.txt","metadata.json","module.php","resources/css/hero.css","resources/js/hero.js","resources/lang/messages.pot","resources/lang/nl.mo","resources/lang/nl.po","resources/lang/es.po","resources/lang/es.mo","resources/lang/ca.po","resources/lang/ca.mo","resources/views/admin/settings.phtml","resources/views/block/hero.phtml"]}
           with zipfile.ZipFile('dist/' + archive) as z:
               assert z.testzip() is None
               assert all(entry.date_time == expected_timestamp for entry in z.infolist()), 'ZIP entries must use the release-request timestamp'
