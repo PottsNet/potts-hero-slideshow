@@ -1,0 +1,278 @@
+# Community translations contributed by Bernat Josep Banyuls i Sala.
+msgid ""
+msgstr "Project-Id-Version: potts-hero-slideshow\nLanguage: ca\nLast-Translator: Bernat Josep Banyuls i Sala\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Potts Hero Slideshow"
+msgstr "Potts Hero Slideshow"
+
+msgid "A standalone, theme-aware homepage hero banner with a family photo slideshow."
+msgstr "Un bàner principal independent per a la pàgina d'inici, adaptat al tema, amb una presentació de fotografies familiars."
+
+msgid "The hero slideshow settings have been saved."
+msgstr "S'han guardat els paràmetres de la presentació principal."
+
+msgid "The hero image has been uploaded."
+msgstr "S'ha pujat la imatge principal."
+
+msgid "The hero image has been deleted."
+msgstr "S'ha suprimit la imatge principal."
+
+msgid "Manage the full-width homepage hero banner, rotating images, captions, buttons and display timing."
+msgstr "Gestiona el bàner principal de la pàgina d'inici a tota amplària, les imatges rotatives, els peus de foto, els botons i els temps de visualització."
+
+msgid "%s slide"
+msgid_plural "%s slides"
+msgstr[0] "%s diapositiva"
+msgstr[1] "%s diapositives"
+
+msgid "%s enabled"
+msgid_plural "%s enabled"
+msgstr[0] "%s activada"
+msgstr[1] "%s activades"
+
+msgid "Hero preview"
+msgstr "Vista prèvia del bàner principal"
+
+msgid "Live preview"
+msgstr "Vista prèvia en directe"
+
+msgid "This preview uses the current saved settings. Save to refresh after making changes."
+msgstr "Esta vista prèvia utilitza els paràmetres guardats actualment. Guarda els canvis per a actualitzar-la."
+
+msgid "1. Hero text"
+msgstr "1. Text del bàner principal"
+
+msgid "Heading and introduction"
+msgstr "Encapçalament i introducció"
+
+msgid "Show hero banner"
+msgstr "Mostra el bàner principal"
+
+msgid "Turn the homepage hero on or off."
+msgstr "Activa o desactiva el bàner principal de la pàgina d'inici."
+
+msgid "Small heading"
+msgstr "Encapçalament menut"
+
+msgid "Main heading"
+msgstr "Encapçalament principal"
+
+msgid "Subtitle"
+msgstr "Subtítol"
+
+msgid "2. Buttons"
+msgstr "2. Botons"
+
+msgid "Calls to action"
+msgstr "Crides a l'acció"
+
+msgid "Show first button"
+msgstr "Mostra el primer botó"
+
+msgid "Show second button"
+msgstr "Mostra el segon botó"
+
+msgid "First button text"
+msgstr "Text del primer botó"
+
+msgid "First button URL"
+msgstr "URL del primer botó"
+
+msgid "Second button text"
+msgstr "Text del segon botó"
+
+msgid "Second button URL"
+msgstr "URL del segon botó"
+
+msgid "3. Display"
+msgstr "3. Visualització"
+
+msgid "Style and behaviour"
+msgstr "Estil i comportament"
+
+msgid "Show image selector dots"
+msgstr "Mostra els punts de selecció d'imatges"
+
+msgid "Randomise image order"
+msgstr "Ordena les imatges aleatòriament"
+
+msgid "Shuffle the enabled hero images into a fresh order each time the homepage is loaded."
+msgstr "Canvia aleatòriament l'ordre de les imatges principals activades cada vegada que es carrega la pàgina d'inici."
+
+msgid "Slide interval"
+msgstr "Interval entre diapositives"
+
+msgid "Milliseconds. 7000 equals 7 seconds."
+msgstr "Mil·lisegons. 7000 equival a 7 segons."
+
+msgid "Transition speed"
+msgstr "Velocitat de transició"
+
+msgid "Milliseconds. 300 is quick; 1500–2500 gives a slower fade."
+msgstr "Mil·lisegons. 300 és ràpid; 1500–2500 produeix una fosa més lenta."
+
+msgid "Transition effect"
+msgstr "Efecte de transició"
+
+msgid "Choose random to vary the effect each time the image changes."
+msgstr "Tria l'opció aleatòria per a variar l'efecte cada vegada que canvia la imatge."
+
+msgid "Image fit"
+msgstr "Ajust de la imatge"
+
+msgid "Frame style"
+msgstr "Estil del marc"
+
+msgid "Hero palette"
+msgstr "Paleta del bàner principal"
+
+msgid "Automatic uses theme variables where available, with safe fallbacks for other webtrees themes."
+msgstr "L'opció automàtica utilitza les variables del tema quan estan disponibles, amb alternatives compatibles per als altres temes de webtrees."
+
+msgid "Photo style"
+msgstr "Estil de la fotografia"
+
+msgid "Image title display"
+msgstr "Visualització del títol de la imatge"
+
+msgid "Choose how slide captions appear on the hero image."
+msgstr "Tria com es mostren els peus de foto de les diapositives sobre la imatge principal."
+
+msgid "Overlay title strip height position"
+msgstr "Posició vertical de la franja del títol superposat"
+
+msgid "Only affects overlay captions. Increase the value to raise the title strip above the bottom of the image."
+msgstr "Només afecta els peus de foto superposats. Augmenta el valor per a elevar la franja del títol respecte de la part inferior de la imatge."
+
+msgid "4. Upload images"
+msgstr "4. Puja imatges"
+
+msgid "Add family photographs"
+msgstr "Afig fotografies familiars"
+
+msgid "Choose family photographs"
+msgstr "Tria fotografies familiars"
+
+msgid "You can upload JPG, PNG, WEBP or GIF images. The files are stored in the webtrees data folder so module updates do not overwrite them."
+msgstr "Pots pujar imatges JPG, PNG, WEBP o GIF. Els fitxers es guarden a la carpeta de dades de webtrees perquè les actualitzacions del mòdul no els sobreescriguen."
+
+msgid "5. Slides"
+msgstr "5. Diapositives"
+
+msgid "Drag slides by the handle, or use the up/down buttons. Add captions and alt text for better accessibility."
+msgstr "Arrossega les diapositives per l'ansa o utilitza els botons de pujar i baixar. Afig peus de foto i text alternatiu per a millorar l'accessibilitat."
+
+msgid "No hero images have been uploaded yet."
+msgstr "Encara no s'ha pujat cap imatge principal."
+
+msgid "Caption"
+msgstr "Peu de foto"
+
+msgid "Alt text"
+msgstr "Text alternatiu"
+
+msgid "Focal point"
+msgstr "Punt focal"
+
+msgid "Stored file"
+msgstr "Fitxer guardat"
+
+msgid "Slide order controls"
+msgstr "Controls d'ordenació de les diapositives"
+
+msgid "Drag to reorder"
+msgstr "Arrossega per a reordenar"
+
+msgid "Move up"
+msgstr "Puja"
+
+msgid "Move down"
+msgstr "Baixa"
+
+msgid "Enabled"
+msgstr "Activada"
+
+msgid "Delete this hero image?"
+msgstr "Vols suprimir esta imatge principal?"
+
+msgid "Delete"
+msgstr "Suprimeix"
+
+msgid "Save changes when you are happy with the hero."
+msgstr "Guarda els canvis quan estigues satisfet amb el bàner principal."
+
+msgid "The preview updates after saving. Potts Modern Theme can enhance the block by placing it above the homepage columns."
+msgstr "La vista prèvia s'actualitza després de guardar. Potts Modern Theme pot millorar el bloc situant-lo damunt de les columnes de la pàgina d'inici."
+
+msgid "Restore the default hero settings? This will not delete uploaded images."
+msgstr "Vols restaurar els paràmetres predeterminats del bàner principal? Això no suprimirà les imatges pujades."
+
+msgid "Restore defaults"
+msgstr "Restaura els valors predeterminats"
+
+msgid "Save settings"
+msgstr "Guarda els paràmetres"
+
+msgid "Choose an accessible local image from this family tree. Pending changes, remote images and non-image files cannot be used."
+msgstr "Tria una imatge local accessible d'este arbre genealògic. No es poden utilitzar imatges amb canvis pendents, imatges remotes ni fitxers que no siguen imatges."
+
+msgid "That image is no longer available. Please select it again."
+msgstr "Esta imatge ja no està disponible. Torna a seleccionar-la."
+
+msgid "This image is already in the slideshow."
+msgstr "Esta imatge ja forma part de la presentació."
+
+msgid "Unavailable media reference"
+msgstr "Referència multimèdia no disponible"
+
+msgid "Existing media: %s"
+msgstr "Element multimèdia existent: %s"
+
+msgid "Existing media image added to the slideshow. No file was copied."
+msgstr "S'ha afegit una imatge multimèdia existent a la presentació. No s'ha copiat cap fitxer."
+
+msgid "The slide has been removed."
+msgstr "S'ha eliminat la diapositiva."
+
+msgid "Add existing family tree media"
+msgstr "Afig elements multimèdia existents de l'arbre genealògic"
+
+msgid "Search for an existing image in the selected family tree. The slideshow uses a reference, not a copy, and follows webtrees media privacy and watermark settings. Save any other changes below before adding media."
+msgstr "Busca una imatge existent en l'arbre genealògic seleccionat. La presentació utilitza una referència, no una còpia, i respecta els paràmetres de privacitat i de marca d'aigua dels elements multimèdia de webtrees. Guarda qualsevol altre canvi de més avall abans d'afegir elements multimèdia."
+
+msgid "Media object"
+msgstr "Objecte multimèdia"
+
+msgid "Choose an image file"
+msgstr "Tria un fitxer d'imatge"
+
+msgid "Select the image to use"
+msgstr "Selecciona la imatge que vols utilitzar"
+
+msgid "If you change the media object, leave the image file unselected and submit again."
+msgstr "Si canvies l'objecte multimèdia, deixa el fitxer d'imatge sense seleccionar i torna a enviar el formulari."
+
+msgid "Only local supported images without pending changes are eligible. If a media object contains several images, choose the image file on the next screen."
+msgstr "Només es poden utilitzar imatges locals de formats compatibles i sense canvis pendents. Si un objecte multimèdia conté diverses imatges, tria el fitxer d'imatge en la pantalla següent."
+
+msgid "Add existing image"
+msgstr "Afig una imatge existent"
+
+msgid "No hero slides have been added yet."
+msgstr "Encara no s'ha afegit cap diapositiva principal."
+
+msgid "Image unavailable"
+msgstr "Imatge no disponible"
+
+msgid "Image source"
+msgstr "Origen de la imatge"
+
+msgid "Remove this slide? Uploaded hero files are deleted; existing family tree media is not deleted."
+msgstr "Vols eliminar esta diapositiva? Els fitxers d'imatges principals pujats se suprimiran; els elements multimèdia existents de l'arbre genealògic no se suprimiran."
+
+msgid "Remove"
+msgstr "Elimina"
+
+msgid "Upload photographs or select existing family tree media in the module settings."
+msgstr "Puja fotografies o selecciona elements multimèdia existents de l'arbre genealògic en els paràmetres del mòdul."
+
