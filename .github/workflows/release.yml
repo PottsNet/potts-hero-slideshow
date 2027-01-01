@@ -63,6 +63,15 @@ jobs:
           unzip -q "$RUNNER_TEMP/wt228/webtrees.zip" -d "$RUNNER_TEMP/wt228/webtrees-release"
           RUNNER_TEMP="$RUNNER_TEMP/wt228" php tests/release-regression.php
           RUNNER_TEMP="$RUNNER_TEMP/wt228" php tests/multi-tree.php
+      - name: Load and test media permissions against official webtrees 2.2.9
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wt229/webtrees-release"
+          curl --fail --show-error --silent --location --retry 3 https://github.com/fisharebest/webtrees/releases/download/2.2.9/webtrees-2.2.9.zip -o "$RUNNER_TEMP/wt229/webtrees.zip"
+          unzip -q "$RUNNER_TEMP/wt229/webtrees.zip" -d "$RUNNER_TEMP/wt229/webtrees-release"
+          RUNNER_TEMP="$RUNNER_TEMP/wt229" php tests/release-regression.php
+          RUNNER_TEMP="$RUNNER_TEMP/wt229" php tests/multi-tree.php
       - name: Build and validate installation ZIP
         id: build
         shell: bash

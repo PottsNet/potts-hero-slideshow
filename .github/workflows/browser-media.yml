@@ -15,6 +15,10 @@ permissions:
 
 jobs:
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        webtrees: ['2.2.8', '2.2.9']
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -34,13 +38,13 @@ jobs:
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.57.0
           npx playwright install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/hero-browser"
-          curl --fail --show-error --silent --location --retry 3 https://github.com/fisharebest/webtrees/releases/download/2.2.8/webtrees-2.2.8.zip -o "$RUNNER_TEMP/hero-browser/webtrees.zip"
+          curl --fail --show-error --silent --location --retry 3 https://github.com/fisharebest/webtrees/releases/download/${{ matrix.webtrees }}/webtrees-${{ matrix.webtrees }}.zip -o "$RUNNER_TEMP/hero-browser/webtrees.zip"
           unzip -q "$RUNNER_TEMP/hero-browser/webtrees.zip" -d "$RUNNER_TEMP/hero-browser"
           WT="$RUNNER_TEMP/hero-browser/webtrees"
           mkdir -p "$WT/modules_v4/potts_hero_slideshow"
           cp module.php PottsHeroSlideshow.php README.md CHANGELOG.md RELEASE_NOTES.md LICENSE metadata.json RELEASING.md composer.json "$WT/modules_v4/potts_hero_slideshow/"
           cp -R resources "$WT/modules_v4/potts_hero_slideshow/"
-          printf '%s\n' '1.1.0-beta.6' > "$WT/modules_v4/potts_hero_slideshow/latest-version.txt"
+          printf '%s\n' "$(jq -er '.version' .github/release-request.json)" > "$WT/modules_v4/potts_hero_slideshow/latest-version.txt"
           echo "WT_TEST_ROOT=$WT" >> "$GITHUB_ENV"
       - name: Real webtrees browser and permissions test
         shell: bash
@@ -60,6 +64,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hero-browser-results
+          name: hero-browser-results-${{ matrix.webtrees }}
           path: ${{ runner.temp }}/hero-browser-results/*.png
           if-no-files-found: ignore
